@@ -1404,9 +1404,9 @@ function setTint(t) { S.tint = t; if (gl && !curPass) gl.uniform3fv(U.uTint, t);
 const P = {};
 function initPrims() {
   if (P.sphere) return;
-  P.sphere = meshFromG(sphereG(20, 12)); P.sphereLo = meshFromG(sphereG(10, 6)); P.box = meshFromG(boxG(1, 1, 1));
-  P.cyl = meshFromG(cylG(1, 1, 1, 16)); P.cylLo = meshFromG(cylG(1, 1, 1, 8)); P.cone = meshFromG(coneG(1, 1, 14)); P.capsule = meshFromG(capsuleG(1, 1, 14));
-  P.disc = meshFromG(discG(1, 24)); P.torus = meshFromG(torusG(1, 0.2, 20, 8)); P.quad = meshFromG(quadG(1, 1, 0));
+  P.sphere = meshFromG(sphereG(32, 20)); P.sphereLo = meshFromG(sphereG(10, 6)); P.box = meshFromG(boxG(1, 1, 1));
+  P.cyl = meshFromG(cylG(1, 1, 1, 28)); P.cylLo = meshFromG(cylG(1, 1, 1, 8)); P.cone = meshFromG(coneG(1, 1, 24)); P.capsule = meshFromG(capsuleG(1, 1, 14));
+  P.disc = meshFromG(discG(1, 24)); P.torus = meshFromG(torusG(1, 0.2, 40, 12)); P.quad = meshFromG(quadG(1, 1, 0));
   P.hemi = meshFromG(lathe((function () { const pr = []; for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2; pr.push([Math.cos(a), Math.sin(a)]); } pr[6][0] = 0; pr.unshift([0, 0]); pr.unshift([0.001, 0]); return pr; })(), 18));
 }
 return {
@@ -7561,8 +7561,15 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
         H3.push(); H3.sc(9, 1.6, 9); H3.draw(H3.P.cyl, [0.78, 0.8, 0.86, 1], { vc: false, spec: 0.8, shine: 60, emis: [col[0] * 0.3, col[1] * 0.3, col[2] * 0.3] }); H3.pop();
         H3.push(); H3.sc(2.6, 2.2, 14); H3.draw(H3.P.box, c4, { vc: false, spec: 0.6, emis: [col[0] * 0.3, col[1] * 0.3, col[2] * 0.3] }); H3.pop();
       }
+      if (p.owner === 'player') { const sc_ = FX3.shotColor(getEq().shot, t); if (sc_) { H3.setDepthWrite(false); const ca = p.angle || 0; for (let i = 0; i < 5; i++) { H3.push(); H3.ident(); H3.tr(p.x - Math.cos(ca) * i * 6, 17, p.y - Math.sin(ca) * i * 6); H3.sc(6.5 - i * 1.0); H3.draw(H3.P.sphere, [sc_[0], sc_[1], sc_[2], 0.8 - i * 0.15], { mode: 7, vc: false }); H3.pop(); } H3.setDepthWrite(true); } }
       H3.pop();
     });
+  }
+  function drawCosmetics3D(t) {
+    const eq = getEq();
+    if (player.alive && eq.aura) FX3.aura(player.x, player.y, player.r * 1.28, eq.aura, t);
+    FX3.trails(cosTrail, t);
+    if (petState && eq.pet) FX3.pet(eq.pet, petState.x, petState.y, petState.ang, t, 0);
   }
   function drawZones3D(t) {
     if (typeof storm !== 'undefined' && storm) {
@@ -7586,7 +7593,7 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
   function drawEntities(now, dt, shadowPass) {
     const list = [player, ...bots];
     for (const e of list) { if (!e.alive) continue; const pr = entParams(e, now, dt); if (!shadowPass || true) H3.Char.draw(pr); }
-    if (!shadowPass) { try { drawPowerups3D(now); drawProjectiles3D(now); drawZones3D(now); } catch (e) { if (!GL3D._we) { GL3D._we = 1; console.warn('3D extras', e); } } }
+    if (!shadowPass) { try { drawPowerups3D(now); drawProjectiles3D(now); drawZones3D(now); drawCosmetics3D(now); } catch (e) { if (!GL3D._we) { GL3D._we = 1; console.warn('3D extras', e); } } }
     if (gameMode === 'ball') { const b = ball; H3.push(); H3.ident(); H3.tr(b.x, b.r, b.y); H3.ry(b.spin || 0); H3.sc(b.r); H3.draw(GL3D.ballMesh, [1, 1, 1], { vc: true, spec: 0.5, shine: 40, wrap: 0.3 }); H3.pop(); }
   }
   function fadeTrees(dt) {
@@ -7601,7 +7608,7 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
   GL3D.frame = function (now, dt) {
     if (!G3 || !G3.world) return false;
     const cv = GL3D.canvas, cont = document.getElementById('gameContainer');
-    if ((GL3D.frames++ & 31) === 0) { const rect = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2), want = Math.max(900, Math.min(1500, Math.round(rect.width * dpr * GL3D.q))); const hh = Math.round(want / 1.5); if (cv.width !== want || cv.height !== hh) H3.resize(want, hh); }
+    if ((GL3D.frames++ & 31) === 0) { const rect = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2.5), want = Math.max(900, Math.min(2000, Math.round(rect.width * dpr * GL3D.q))); const hh = Math.round(want / 1.5); if (cv.width !== want || cv.height !== hh) H3.resize(want, hh); }
     // calidad automática
     if (typeof gfxLow !== 'undefined' && gfxLow && !GL3D.degraded) { GL3D.degraded = true; GL3D.q = 0.7; GL3D.frames = 0; }
     const tSec = (now / 1000) % 3600;
@@ -7632,6 +7639,82 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
     ctx.restore(); OV.reset();
   };
 })();
+
+// ============================================================================
+// COSMÉTICOS EN 3D: auras, estelas, mascotas, disparos (juego + retratos de la tienda)
+// ============================================================================
+const FX3 = (function () {
+  const H3 = HG3D, P = () => H3.P;
+  const AURA = { fuego: [1, 0.42, 0.1], hielo: [0.55, 0.88, 1], electrica: [1, 0.9, 0.3], sombra: [0.5, 0.25, 0.75], luz: [1, 0.95, 0.7], naturaleza: [0.37, 0.82, 0.35], amor: [1, 0.44, 0.66], estrellas: [1, 0.89, 0.42] };
+  function hsl(h, s, l) { h = ((h % 360) + 360) % 360 / 360; const a = s * Math.min(l, 1 - l), f = n => { const k = (n + h * 12) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; }
+  const M0 = { vc: false }, EM = (c, k) => ({ vc: false, mode: 7, ...(k || {}) });
+  function sp(x, y, z, sx, sy, sz, c, m) { H3.push(); H3.tr(x, y, z); H3.sc(sx, sy, sz); H3.draw(P().sphere, c, m || { vc: false, spec: 0.3 }); H3.pop(); }
+  function cone(x, y, z, sx, sy, sz, c, rx, rz, m) { H3.push(); H3.tr(x, y, z); if (rx) H3.rx(rx); if (rz) H3.rz(rz); H3.sc(sx, sy, sz); H3.draw(P().cone, c, m || { vc: false, spec: 0.3 }); H3.pop(); }
+  function box(x, y, z, sx, sy, sz, c, ry, rz, m) { H3.push(); H3.tr(x, y, z); if (ry) H3.ry(ry); if (rz) H3.rz(rz); H3.sc(sx, sy, sz); H3.draw(P().box, c, m || { vc: false, spec: 0.3 }); H3.pop(); }
+  function cyl(x, y, z, sx, sy, sz, c, m) { H3.push(); H3.tr(x, y, z); H3.sc(sx, sy, sz); H3.draw(P().cyl, c, m || { vc: false, spec: 0.3 }); H3.pop(); }
+  const hex = c => H3.V.hexRGB(c);
+  // ---------- aura ----------
+  function aura(x, y, r, kind, t, lf) {
+    lf = lf || 0;
+    const c = kind === 'arcoiris' ? hsl(t * 90, 0.75, 0.62) : (AURA[kind] || [1, 1, 1]);
+    H3.setDepthWrite(false);
+    H3.push(); H3.ident(); H3.tr(x, 0.9 + lf, y); H3.sc(r * 1.8); H3.draw(P().disc, [c[0], c[1], c[2], 0.22 + 0.06 * Math.sin(t * 3)], EM()); H3.pop();
+    H3.push(); H3.ident(); H3.tr(x, r * 1.5 + lf, y); H3.sc(r * 1.3, r * 1.95, r * 1.3); H3.draw(P().sphere, [c[0], c[1], c[2], 0.1 + 0.03 * Math.sin(t * 2.5)], EM()); H3.pop();
+    for (let i = 0; i < 16; i++) {
+      const k = (t * 0.45 + i * 0.0625) % 1, a = t * 1.3 + i * 2.4, rad = r * (1.05 + 0.25 * Math.sin(i + t * 2)), s = r * (0.09 + 0.05 * (i % 3)) * (1 - k * 0.6);
+      H3.push(); H3.ident(); H3.tr(x + Math.cos(a) * rad, 2 + lf + k * r * 3.3, y + Math.sin(a) * rad); H3.sc(s);
+      const cc = kind === 'arcoiris' ? hsl(t * 90 + i * 25, 0.8, 0.65) : c;
+      H3.draw(P().sphere, [Math.min(1, cc[0] + 0.25), Math.min(1, cc[1] + 0.25), Math.min(1, cc[2] + 0.25), 1 - k], EM()); H3.pop();
+    }
+    H3.setDepthWrite(true);
+  }
+  // ---------- estelas (lista cosTrail del juego) ----------
+  function trails(list, t) {
+    if (!list || !list.length) return;
+    H3.setDepthWrite(false);
+    list.forEach(q => {
+      const d = TRAIL_DEF[q.kind]; if (!d) return;
+      const k = 1 - q.life / q.max, al = (1 - k) * d.alpha, col = q.col ? hex(q.col) : hsl(q.hue, 0.75, 0.62), sz = Math.max(1, d.size * (1 + d.grow * k)) * 0.8;
+      const y = d.ground ? 0.9 : 5 + (d.rise ? k * 14 : k * 3), c4 = [col[0], col[1], col[2], al];
+      H3.push(); H3.ident(); H3.tr(q.x, y, q.y);
+      switch (d.shape) {
+        case 'paw': H3.ry(q.rot); H3.sc(sz * 0.55, 0.3, sz * 0.7); H3.draw(P().disc, c4, EM()); break;
+        case 'leaf': H3.ry(q.rot + k * 4); H3.rx(k * 3); H3.sc(sz * 0.6, 0.4, sz * 0.9); H3.draw(P().sphere, c4, EM()); break;
+        case 'bolt': H3.ry(q.rot); H3.sc(sz * 0.25, sz * 0.25, sz * 1.1); H3.draw(P().box, [0.7 + col[0] * 0.3, 0.9, 1, al], EM()); break;
+        case 'star': H3.sc(sz * 0.45); H3.draw(P().sphere, [1, 0.95, 0.6, al], EM()); break;
+        case 'flame': H3.sc(sz * 0.5, sz * 0.8, sz * 0.5); H3.draw(P().sphere, [col[0], col[1] * (1 - k * 0.5), col[2], al], EM()); break;
+        case 'heart': H3.sc(sz * 0.5); H3.draw(P().sphere, c4, EM()); H3.tr(sz * 0.5, 0.3, 0); H3.draw(P().sphere, c4, EM()); break;
+        case 'bubble': H3.sc(sz * 0.55); H3.draw(P().sphere, [col[0], col[1], col[2], al * 0.55], EM()); break;
+        default: H3.sc(sz * 0.55); H3.draw(P().sphere, c4, EM());
+      }
+      H3.pop();
+    });
+    H3.setDepthWrite(true);
+  }
+  // ---------- mascotas ----------
+  function pet(kind, x, y, ang, t, lift) {
+    const d = PET_DEF[kind]; if (!d) return;
+    const B = hex(d.body), A = hex(d.accent), bob = Math.sin(t * 4) * 0.6;
+    const Bm = { vc: false, spec: 0.3, shine: 30, wrap: 0.4 }, eyeM = { vc: false, spec: 1, shine: 80 }, K = [0.06, 0.05, 0.07];
+    H3.push(); H3.ident(); H3.tr(x, (lift || 0) + bob, y); H3.ry(Math.PI / 2 - ang); H3.sc(1.15);
+    const eyes = (yy, zz, w, s) => [-1, 1].forEach(sd => sp(sd * w, yy, zz, s, s, s * 0.6, K, eyeM));
+    switch (kind) {
+      case 'gato': sp(0, 5, 0, 4.5, 4, 6.5, B, Bm); sp(0, 9.2, 6, 4, 3.6, 3.6, B, Bm); [-1, 1].forEach(sd => cone(sd * 2.6, 12.2, 6, 1.4, 2.8, 1.2, B, 0, -sd * 0.3, Bm)); eyes(9.8, 9.2, 1.6, 0.7); sp(0, 8.5, 9.4, 0.6, 0.5, 0.4, A, Bm); sp(0, 8, -7, 1.2, 1.2, 4.2, A, Bm); break;
+      case 'perro': sp(0, 5.5, 0, 4.5, 4.2, 7, B, Bm); sp(0, 10, 7, 3.8, 3.6, 3.8, B, Bm); sp(0, 9, 10.6, 2, 1.6, 2.2, A, Bm); sp(0, 9.2, 12.5, 0.7, 0.6, 0.5, K, Bm); [-1, 1].forEach(sd => sp(sd * 4, 10, 6.5, 1.3, 3, 1.5, A, Bm)); eyes(11, 10, 1.7, 0.7); sp(0, 9, -7.5, 1, 1, 3.5, A, Bm); [-1, 1].forEach(sd => [-1, 1].forEach(fd => cyl(sd * 2.5, 0, fd * 4, 1, 3, 1, A, Bm))); break;
+      case 'buho': { const fl = Math.sin(t * 2) * 1.2; sp(0, 8 + fl, 0, 5, 7, 4.5, B, Bm); sp(0, 7 + fl, 2.4, 3.5, 4.5, 2, A, Bm); [-1, 1].forEach(sd => { sp(sd * 2.4, 11 + fl, 3.6, 2.1, 2.1, 1, [1, 1, 0.85], Bm); sp(sd * 2.4, 11 + fl, 4.4, 0.9, 0.9, 0.5, K, eyeM); sp(sd * 5.4, 7.5 + fl, 0, 1.2, 5, 3, B, Bm); cone(sd * 3, 15.2 + fl, 1, 1.2, 2.6, 1.2, B, 0, 0, Bm); }); cone(0, 9.2 + fl, 5, 0.9, 1.8, 0.9, [1, 0.6, 0.1], Math.PI / 2, 0, Bm); break; }
+      case 'dragon': { const fw = Math.sin(t * 6) * 0.35; sp(0, 5, 0, 4.5, 4, 7, B, Bm); sp(0, 9, 7, 3.5, 3.2, 4, B, Bm); [-1, 1].forEach(sd => { cone(sd * 2, 12, 6, 0.9, 2.6, 0.9, A, 0, -sd * 0.3, Bm); box(sd * 7, 9, -1, 7, 0.4, 5, A, 0, sd * (0.5 + fw), Bm); }); eyes(10, 10.2, 1.5, 0.7); cone(0, 4, -9, 2, 7, 2, B, -Math.PI / 2 - 0.2, 0, Bm); break; }
+      case 'slime': { const sq = 1 + Math.sin(t * 5) * 0.1; sp(0, 4.5 * sq, 0, 6.5 / sq, 5 * sq, 6.5 / sq, [B[0], B[1], B[2], 0.82], { vc: false, spec: 0.9, shine: 60, emis: [B[0] * 0.2, B[1] * 0.2, B[2] * 0.2] }); eyes(6, 5.6, 2, 0.9); sp(0, 3, 4.8, 1.4, 0.5, 0.5, A, Bm); break; }
+      case 'dron': { const hv = 13 + Math.sin(t * 3) * 1.2; box(0, hv, 0, 8, 3, 8, B, 0, 0, { vc: false, spec: 0.8, shine: 50 }); sp(0, hv, 4.2, 1.6, 1.6, 1.2, A, { vc: false, mode: 7 }); [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(p => { cyl(p[0] * 6, hv + 1.2, p[1] * 6, 0.5, 1.5, 0.5, [0.3, 0.3, 0.35, 1]); H3.push(); H3.tr(p[0] * 6, hv + 2.7, p[1] * 6); H3.ry(t * 30 + p[0]); H3.sc(5, 0.2, 0.9); H3.draw(P().box, [0.8, 0.85, 0.9, 0.7], { vc: false, mode: 7 }); H3.pop(); }); break; }
+      case 'fantasma': { const fl = Math.sin(t * 2.5) * 1.5; sp(0, 10 + fl, 0, 5.5, 6, 5.5, [B[0], B[1], B[2], 0.88], { vc: false, mode: 7 }); cone(0, 4 + fl, 0, 5.4, 6, 5.4, [B[0], B[1], B[2], 0.88], Math.PI, 0, { vc: false, mode: 7 }); eyes(11 + fl, 4.6, 2, 0.9); sp(0, 8.2 + fl, 5, 1, 1.2, 0.5, K, eyeM); break; }
+      case 'pollito': sp(0, 5, 0, 5, 5, 5, B, Bm); sp(0, 10, 2.5, 3.6, 3.4, 3.6, B, Bm); cone(0, 9.6, 5.6, 1, 2, 1, A, Math.PI / 2, 0, Bm); eyes(11, 5.2, 1.7, 0.6); [-1, 1].forEach(sd => { cyl(sd * 1.8, 0, 0, 0.5, 2.4, 0.5, A, Bm); sp(sd * 4.6, 5.4, 0, 0.8, 3, 2.4, B, Bm); }); break;
+      default: sp(0, 5, 0, 5, 5, 5, B, Bm);
+    }
+    H3.pop();
+  }
+  // ---------- disparo con estilo ----------
+  function shotColor(kind, t) { const s = SHOT_COL[kind]; if (!s) return null; return s === 'rainbow' ? hsl(t * 200, 0.85, 0.6) : hex(s); }
+  return { aura, trails, pet, shotColor, hsl, sp, cyl };
+})();
 // ---------- dibujo del cuadro 3D + capa 2D ----------
 function draw3D() {
   const now = performance.now(), dtv = Math.min(0.05, (now - (GL3D.last || now)) / 1000); GL3D.last = now;
@@ -7644,8 +7727,7 @@ function draw3D() {
   const eqp = getEq();
   if (gameMode === 'ball') { bots.forEach(b => { if (b.alive) { ctx.save(); OV.ga(b.x, b.y, 0.5); drawTeamRing(b); ctx.restore(); } }); if (player.alive) { ctx.save(); OV.ga(player.x, player.y, 0.5); drawTeamRing(player); ctx.restore(); } }
   if (player.alive) { ctx.save(); OV.ga(player.x, player.y, 0.5); addGlow(player.x, player.y, '#9fd8ff', player.r * 1.7, 0.16); ctx.restore(); }
-  { const dtc = Math.min(0.05, dtv); trailTick(player, eqp.trail, dtc); ctx.save(); OV.ga(player.x, player.y, 0.6); trailDraw(ctx); if (player.alive && eqp.aura) drawAuraAt(ctx, player.x, player.y + 4, player.r * 1.55, eqp.aura, now / 1000); ctx.restore();
-    petTick(player, player.alive ? eqp.pet : null); if (petState) { ctx.save(); OV.bb(petState.x, petState.y, 9); drawPetAt(ctx, petState.x, petState.y, 10, eqp.pet, petState.ang, now / 1000); ctx.restore(); } }
+  { const dtc = Math.min(0.05, dtv); trailTick(player, eqp.trail, dtc); petTick(player, player.alive ? eqp.pet : null); }
   ctx.save(); drawModeExtras3D(); ctx.restore(); OV.reset();
   { const nowS = performance.now() / 1000; powerups.forEach(pu => { if (pu.life < 5 && Math.floor(pu.life * 5) % 2 === 0) return; const bob = Math.sin(nowS * 3 + pu.phase) * 3; ctx.save(); OV.bb(pu.x, pu.y, 28 + bob); ctx.translate(pu.x, pu.y); ctx.shadowColor = '#000'; ctx.shadowBlur = 4; drawPowerupGlyph(pu.type.id, '#ffffff'); ctx.restore(); }); } OV.reset();
   [player, ...bots].forEach(e => { if (e.alive && e.isBoss) { ctx.save(); OV.ga(e.x, e.y, 0.5); ctx.strokeStyle = 'rgba(255,60,40,0.8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -now / 40; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 8, 0, 7); ctx.stroke(); ctx.restore(); } });
@@ -7755,7 +7837,7 @@ function drawModeExtras3D() {
   const WMAP = { hacha: 'axe', guantes: 'boxing', baston: 'rune', espada: 'sword', martillo: 'hammer', lanza: 'trident', katana: 'sword', daga: 'dagger' };
   const WCOL = { hacha: '#9aa6b8', guantes: '#e05a5a', baston: '#a98af0', espada: '#c9c9d4', martillo: '#9a9aa5', lanza: '#3fa8a0', katana: '#dcdcdc', daga: '#dcdcdc' };
   const CAPEC = { roja: '#b3202f', azul: '#1f4fa8', negra: '#1a1a22', verde: '#2e7d46', dorada: '#c9a227', purpura: '#6b2fa0' };
-  const PX = 61; // píxeles por unidad de r=1 a escala 1 (se ajusta con la prueba)
+  const PX = 54; // píxeles por unidad de r=1 a escala 1 (se ajusta con la prueba)
   window.drawCharacter3 = function (c2, cx, baseY, scale, t, bob, eq, pose) {
     const fb = () => drawCharacter(c2, cx, baseY, scale, t, bob, eq, pose);
     try {
@@ -7780,7 +7862,14 @@ function drawModeExtras3D() {
       H3.setCamera([tx, ty + Math.sin(el) * D, 330 + Math.cos(el) * D], [tx, ty, 330], fov, w / h);
       // desplazar horizontalmente: proyección centrada en cx
       H3.beginMain(w, h, now % 3600, { shadows: false });
+      // pedestal brillante
+      H3.push(); H3.ident(); H3.tr(450, -4, 330); H3.sc(r * 1.55, 4, r * 1.55); H3.draw(H3.P.cyl, [0.2, 0.18, 0.24, 1], { vc: false, spec: 0.5, shine: 40, rim: [0.2, 0.15, 0.1] }); H3.pop();
+      H3.push(); H3.ident(); H3.tr(450, -0.2, 330); H3.sc(r * 1.58, 0.6, r * 1.58); H3.draw(H3.P.cyl, [1, 0.62, 0.22, 1], { mode: 7, vc: false }); H3.pop();
+      H3.push(); H3.ident(); H3.tr(450, -0.1, 330); H3.sc(r * 1.36, 0.8, r * 1.36); H3.draw(H3.P.cyl, [0.2, 0.18, 0.24, 1], { vc: false, spec: 0.5, shine: 40 }); H3.pop();
       H3.Char.draw({ x: 450, y: 330, lift: lift, r: r, yaw: spin + 0.35, moving: false, ph: 0, t: now, attack: -1, melee: false, traits: t, eq, capeCol: cap, model: WMAP[wk] || 'sword', wcolor: WCOL[wk] || '#c9c9d4', flash: 0, rim: [0.1, 0.1, 0.14], spinning: false });
+      if (eq.aura) FX3.aura(450, 330, r, eq.aura, now, 2.2);
+      if (eq.trail && TRAIL_DEF[eq.trail]) { const d = TRAIL_DEF[eq.trail], L = []; for (let i = 0; i < 9; i++) { const k = (now * 0.9 + i / 9) % 1; L.push({ x: 450 - 14 - k * 50, y: 330 + Math.sin(i * 3 + now * 3) * 5, kind: eq.trail, life: (1 - k) * d.life, max: d.life, col: d.cols[0] === 'rainbow' ? null : d.cols[i % d.cols.length], hue: now * 90 + i * 40, rot: i * 1.7 }); } FX3.trails(L, now); }
+      if (eq.pet) FX3.pet(eq.pet, 450 + r * 1.55, 330 + r * 0.5, Math.PI / 2 - 0.5, now, 0);
       S.transparent = false;
       GL3D.frames = 0;
       c2.drawImage(GL3D.canvas, 0, 0, w, h, 0, 0, cv2.width, cv2.height);
