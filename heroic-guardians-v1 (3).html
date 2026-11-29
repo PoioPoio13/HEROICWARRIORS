@@ -1336,7 +1336,7 @@ function endShadow() { gl.cullFace(gl.BACK); gl.bindFramebuffer(gl.FRAMEBUFFER, 
 function beginMain(W, H, time, opt) {
   opt = opt || {};
   gl.viewport(0, 0, cv.width, cv.height);
-  gl.clearColor(S.clear[0], S.clear[1], S.clear[2], S.transparent ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  { const k_ = S.transparent ? 0 : 1; gl.clearColor(S.clear[0] * k_, S.clear[1] * k_, S.clear[2] * k_, k_); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.useProgram(prog); lastProg = prog; curPass = 0;
   gl.uniformMatrix4fv(U.uVP, false, cam.vp); gl.uniformMatrix4fv(U.uSM, false, shadow.vp);
   gl.uniform1f(U.uTime, time); gl.uniform3fv(U.uSunDir, norm3(S.sunDir)); gl.uniform3fv(U.uSunCol, S.sunCol); gl.uniform3fv(U.uSkyCol, S.sky); gl.uniform3fv(U.uGndCol, S.gnd);
@@ -2120,7 +2120,7 @@ function buildSwatches(containerId, colors, key) {
       traits[key] = color;
       [...el.children].forEach(c => c.classList.remove('selected'));
       sw.classList.add('selected');
-      drawCharacter(previewCtx, 200, 260, 2, traits, 0);
+      (window.drawCharacter3 || drawCharacter)(previewCtx, 200, 260, 2, traits, 0);
     });
     el.appendChild(sw);
   });
@@ -2135,7 +2135,7 @@ function buildOptions(containerId, options, key) {
       traits[key] = opt.id;
       [...el.children].forEach(c => c.classList.remove('selected'));
       btn.classList.add('selected');
-      drawCharacter(previewCtx, 200, 260, 2, traits, 0);
+      (window.drawCharacter3 || drawCharacter)(previewCtx, 200, 260, 2, traits, 0);
     });
     el.appendChild(btn);
   });
@@ -2598,7 +2598,7 @@ const returnCtx = document.getElementById('returnCanvas').getContext('2d');
 let t0 = performance.now();
 function animatePreview(now) {
   const bob = Math.sin((now - t0) / 500) * 3;
-  drawCharacter(previewCtx, 200, 260, 2, traits, bob * 2);
+  (window.drawCharacter3 || drawCharacter)(previewCtx, 200, 260, 2, traits, bob * 2);
   requestAnimationFrame(animatePreview);
 }
 requestAnimationFrame(animatePreview);
@@ -3660,7 +3660,7 @@ function shopPreviewEq() { const e = Object.assign({}, getEq()); EQUIP_CATS.forE
 (function () {
   const cv = document.getElementById('shopPreview'); if (!cv) return; const c = cv.getContext('2d');
   function loop(now) {
-    if (document.getElementById('shopScreen').classList.contains('active')) drawCharacter(c, 260, 280, 2.1, shopPreviewTraits(), Math.sin(now / 500) * 6, shopPreviewEq());
+    if (document.getElementById('shopScreen').classList.contains('active')) (window.drawCharacter3 || drawCharacter)(c, 260, 280, 2.1, shopPreviewTraits(), Math.sin(now / 500) * 6, Object.assign({ __spin: 1 }, shopPreviewEq()));
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);
@@ -3822,7 +3822,7 @@ function teamCard(c) {
   el.innerHTML = `<div class="ti-top"><div class="ti-photo" style="border-color:${col}"><span>${c.name[0]}</span><img src="characters/${c.slug}.png" alt="" onerror="this.remove()"></div><canvas class="ti-av" width="160" height="180"></canvas></div>
     <div class="ti-name">${c.name}</div><div class="ti-tag">${c.tag}</div><div class="ti-stats">${c.rows}</div>`;
   const cx = el.querySelector('canvas').getContext('2d');
-  drawCharacter(cx, 80, 100, 0.6, c.look, 0, c.eq || {}, c.pose);
+  (window.drawCharacter3 || drawCharacter)(cx, 80, 100, 0.6, c.look, 0, c.eq || {}, c.pose);
   return el;
 }
 function buildTeams() {
@@ -7529,9 +7529,64 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
     const team = gameMode === 'ball' ? (typeof teamOf === 'function' ? teamOf(e) : e.team) : null;
     return { x: e.x, y: e.y, r: e.r * 1.28, yaw: e._yaw, moving: !!e.moving, ph: e.walkPhase || 0, t: now, attack: atk, melee: w.engine === 'melee', traits: e.traits, eq, capeCol: eq.cape ? capeRGB(eq.cape, now) : null, model: w.model || 'sword', wcolor: w.color, flash: e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.12) * 0.6 : 0, spinning: spin, rim: team ? (team === 'A' ? TA : TB) : (isP ? ALLY : FOE), lift: 0 };
   }
+
+  // ----- objetos 3D del juego: orbes, proyectiles, tormenta, zona -----
+  let TUBE = null, RING = null, ANN = null;
+  function annMesh() { if (ANN) return ANN; const bt = new H3.Batch(); H3.push(); H3.ident(); const ag = H3.G.newG(), N_ = [0, 1, 0], pp = (r, k) => [Math.cos(k / 96 * 6.28319) * r, 0, Math.sin(k / 96 * 6.28319) * r]; for (let k = 0; k < 96; k++) { H3.G.tri(ag, pp(1, k), pp(6, k), pp(6, k + 1), N_, N_, N_, [0, 0], [1, 0], [1, 1]); H3.G.tri(ag, pp(1, k), pp(6, k + 1), pp(1, k + 1), N_, N_, N_, [0, 0], [1, 1], [0, 1]); } bt.add(ag, H3.cur, [1, 1, 1, 1]); H3.pop(); ANN = H3.meshFromBatch(bt); return ANN; }
+  function tubeMesh() { if (TUBE) return TUBE; const bt = new H3.Batch(); H3.push(); H3.ident(); bt.add(H3.G.cylG(1, 1, 120, 96, false, false), H3.cur, (wx, wy, wz) => { const a = Math.pow(Math.max(0, 1 - wy / 120), 1.3); return [1, 1, 1, a]; }); H3.pop(); TUBE = H3.meshFromBatch(bt); return TUBE; }
+  function ringMesh() { if (RING) return RING; const bt = new H3.Batch(); H3.push(); H3.ident(); bt.add(H3.G.torusG(1, 0.012, 96, 6), H3.cur, [1, 1, 1, 1]); H3.pop(); RING = H3.meshFromBatch(bt); return RING; }
+  const ARROWS = { dagger: 1, bow: 1, crossbow: 1, blowgun: 1, trident: 1, hook: 1, spear: 1, needle: 1, kunai: 1 };
+  const BALLS = { grenade: 1, bomba: 1, orbe: 1, punos: 1, boxing: 1, shock: 1 };
+  function drawPowerups3D(t) {
+    powerups.forEach(pu => {
+      if (pu.life < 5 && Math.floor(pu.life * 5) % 2 === 0) return;
+      const bob = Math.sin(t * 3 + pu.phase) * 3, c = H3.V.hexRGB(pu.type.color);
+      H3.push(); H3.ident(); H3.tr(pu.x, 0.8, pu.y); H3.sc(15); H3.draw(H3.P.disc, [c[0], c[1], c[2], 0.28], { mode: 7, vc: false }); H3.pop();
+      H3.push(); H3.ident(); H3.tr(pu.x, 17 + bob, pu.y); H3.sc(11); H3.draw(H3.P.sphere, [c[0] * 0.55 + 0.1, c[1] * 0.55 + 0.1, c[2] * 0.55 + 0.1, 1], { mode: 0, vc: false, spec: 0.8, shine: 60, emis: [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35], rim: c }); H3.pop();
+      H3.push(); H3.ident(); H3.tr(pu.x, 17 + bob, pu.y); H3.rx(1.2); H3.ry(t * 2 + pu.phase); H3.sc(17); H3.draw(H3.P.torus, [c[0], c[1], c[2], 1], { mode: 7, vc: false }); H3.pop();
+    });
+  }
+  function drawProjectiles3D(t) {
+    projectiles.forEach(p => {
+      const col = H3.V.hexRGB(p.color || '#ffd54f'), m = p.model || '', v = p.visual || 'hoja', c4 = [col[0], col[1], col[2], 1];
+      H3.push(); H3.ident(); H3.tr(p.x, 17, p.y);
+      if (ARROWS[m]) {
+        H3.ry(Math.PI / 2 - (p.angle || 0)); H3.rx(Math.PI / 2);
+        H3.push(); H3.tr(0, -10, 0); H3.sc(1.3, 20, 1.3); H3.draw(H3.P.cyl, [0.55, 0.38, 0.22, 1], { vc: false }); H3.pop();
+        H3.push(); H3.tr(0, 10, 0); H3.sc(3.2, 9, 3.2); H3.draw(H3.P.cone, [0.85, 0.88, 0.92, 1], { vc: false, spec: 0.7, shine: 50, emis: [col[0] * 0.3, col[1] * 0.3, col[2] * 0.3] }); H3.pop();
+      } else if (BALLS[m] || v === 'orbe' || v === 'punos' || v === 'bomba') {
+        H3.sc(7); H3.draw(H3.P.sphere, c4, { mode: 7, vc: false });
+      } else {
+        H3.ry((p.spin || 0) * 1.5 + t * 8); H3.sc(1);
+        H3.push(); H3.sc(9, 1.6, 9); H3.draw(H3.P.cyl, [0.78, 0.8, 0.86, 1], { vc: false, spec: 0.8, shine: 60, emis: [col[0] * 0.3, col[1] * 0.3, col[2] * 0.3] }); H3.pop();
+        H3.push(); H3.sc(2.6, 2.2, 14); H3.draw(H3.P.box, c4, { vc: false, spec: 0.6, emis: [col[0] * 0.3, col[1] * 0.3, col[2] * 0.3] }); H3.pop();
+      }
+      H3.pop();
+    });
+  }
+  function drawZones3D(t) {
+    if (typeof storm !== 'undefined' && storm) {
+      const pul = 0.8 + 0.2 * Math.sin(t * 4), tube = tubeMesh(), rg = ringMesh();
+      H3.setDepthWrite(false);
+      for (let k = 0; k < 2; k++) { H3.push(); H3.ident(); H3.tr(storm.cx, 0, storm.cy); H3.sc(storm.r * (k ? 0.997 : 1), k ? 0.8 : 1.5, storm.r * (k ? 0.997 : 1)); H3.draw(tube, [1, 0.12 + 0.1 * k, 0.06, 1.0 * pul], { mode: 7, vc: true, cull: false }); H3.pop(); }
+      H3.push(); H3.ident(); H3.tr(storm.cx, 0.9, storm.cy); H3.sc(storm.r, 1, storm.r); H3.draw(annMesh(), [1, 0.08, 0.05, 0.42 * pul], { mode: 7, vc: false, cull: false }); H3.pop();
+      H3.setDepthWrite(true);
+      H3.push(); H3.ident(); H3.tr(storm.cx, 1.5, storm.cy); H3.sc(storm.r, 1, storm.r); H3.draw(rg, [1, 0.35, 0.25, 1], { mode: 7, vc: false }); H3.pop();
+      H3.push(); H3.ident(); H3.tr(storm.cx, 3.5, storm.cy); H3.sc(storm.r * 0.995, 2, storm.r * 0.995); H3.draw(rg, [1, 0.8, 0.7, 1], { mode: 7, vc: false }); H3.pop();
+    }
+    if (gameMode === 'hill' && typeof hill !== 'undefined' && hill) {
+      const c = H3.V.hexRGB(hill.owner === 'p' ? '#8bc34a' : hill.owner === 'b' ? '#ff5252' : hill.owner === 'c' ? '#ffb300' : '#ffffff');
+      H3.setDepthWrite(false);
+      H3.push(); H3.ident(); H3.tr(hill.x, 0.7, hill.y); H3.sc(hill.r); H3.draw(H3.P.disc, [c[0], c[1], c[2], 0.2 + 0.06 * Math.sin(t * 3)], { mode: 7, vc: false }); H3.pop();
+      H3.push(); H3.ident(); H3.tr(hill.x, 0, hill.y); H3.sc(hill.r, 0.5, hill.r); H3.draw(tubeMesh(), [c[0], c[1], c[2], 0.5], { mode: 7, vc: true, cull: false }); H3.pop();
+      H3.setDepthWrite(true);
+      H3.push(); H3.ident(); H3.tr(hill.x, 1.5, hill.y); H3.sc(hill.r, 1, hill.r); H3.draw(ringMesh(), [c[0], c[1], c[2], 1], { mode: 7, vc: false }); H3.pop();
+    }
+  }
   function drawEntities(now, dt, shadowPass) {
     const list = [player, ...bots];
     for (const e of list) { if (!e.alive) continue; const pr = entParams(e, now, dt); if (!shadowPass || true) H3.Char.draw(pr); }
+    if (!shadowPass) { try { drawPowerups3D(now); drawProjectiles3D(now); drawZones3D(now); } catch (e) { if (!GL3D._we) { GL3D._we = 1; console.warn('3D extras', e); } } }
     if (gameMode === 'ball') { const b = ball; H3.push(); H3.ident(); H3.tr(b.x, b.r, b.y); H3.ry(b.spin || 0); H3.sc(b.r); H3.draw(GL3D.ballMesh, [1, 1, 1], { vc: true, spec: 0.5, shine: 40, wrap: 0.3 }); H3.pop(); }
   }
   function fadeTrees(dt) {
@@ -7592,11 +7647,11 @@ function draw3D() {
   { const dtc = Math.min(0.05, dtv); trailTick(player, eqp.trail, dtc); ctx.save(); OV.ga(player.x, player.y, 0.6); trailDraw(ctx); if (player.alive && eqp.aura) drawAuraAt(ctx, player.x, player.y + 4, player.r * 1.55, eqp.aura, now / 1000); ctx.restore();
     petTick(player, player.alive ? eqp.pet : null); if (petState) { ctx.save(); OV.bb(petState.x, petState.y, 9); drawPetAt(ctx, petState.x, petState.y, 10, eqp.pet, petState.ang, now / 1000); ctx.restore(); } }
   ctx.save(); drawModeExtras3D(); ctx.restore(); OV.reset();
-  drawPowerups(); OV.reset();
+  { const nowS = performance.now() / 1000; powerups.forEach(pu => { if (pu.life < 5 && Math.floor(pu.life * 5) % 2 === 0) return; const bob = Math.sin(nowS * 3 + pu.phase) * 3; ctx.save(); OV.bb(pu.x, pu.y, 28 + bob); ctx.translate(pu.x, pu.y); ctx.shadowColor = '#000'; ctx.shadowBlur = 4; drawPowerupGlyph(pu.type.id, '#ffffff'); ctx.restore(); }); } OV.reset();
   [player, ...bots].forEach(e => { if (e.alive && e.isBoss) { ctx.save(); OV.ga(e.x, e.y, 0.5); ctx.strokeStyle = 'rgba(255,60,40,0.8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -now / 40; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 8, 0, 7); ctx.stroke(); ctx.restore(); } });
   bots.forEach(b => { if (b.alive) { ctx.save(); OV.ga(b.x, b.y, 0.8); drawBuffAuras(b, b.buffs); ctx.restore(); } });
   if (player.alive) { ctx.save(); OV.ga(player.x, player.y, 0.8); drawSuperEffect(player); drawBuffAuras(player); ctx.restore(); }
-  projectiles.forEach(p => { ctx.save(); OV.ga(p.x, p.y, 17); drawProjectileGlow(p); drawProjectile(p); ctx.restore(); });
+  projectiles.forEach(p => { ctx.save(); OV.ga(p.x, p.y, 17); drawProjectileGlow(p); ctx.restore(); });
   ctx.save(); drawFx(false); ctx.restore(); OV.reset();
   bots.forEach(b => { if (b.alive) { drawHealthBar(b); drawBotCue(b); } });
   if (player.alive) drawHealthBar(player, 50);
@@ -7611,10 +7666,10 @@ function draw3D() {
 function drawModeExtras3D() {
   if (storm) {
     const pts = []; for (let i = 0; i < 90; i++) { const a = i / 90 * Math.PI * 2, p = HG3D.project(storm.cx + Math.cos(a) * storm.r, 0, storm.cy + Math.sin(a) * storm.r, 900, 600, {}); pts.push([p.x, p.y]); }
-    ctx.fillStyle = 'rgba(210,30,30,0.3)'; ctx.beginPath(); ctx.rect(-50, -50, W + 100, H + 100); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.fill('evenodd');
-    ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.lineWidth = 5; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -performance.now() / 30; ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+
+     ctx.setLineDash([]);
   }
-  if (gameMode === 'hill' && hill) { ctx.save(); OV.ga(hill.x, hill.y, 1); drawHill(); ctx.restore(); }
+  if (gameMode === 'hill' && hill) { ctx.save(); OV.bb(hill.x, hill.y, 70); ctx.font = '800 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('👑', hill.x, hill.y); ctx.restore(); }
 }
 
 // ============================================================================
@@ -7690,6 +7745,47 @@ function drawModeExtras3D() {
   MENU.hide = function () { MENU.on = false; cancelAnimationFrame(MENU.raf); const scr = document.getElementById('welcomeBack'); scr && scr.classList.remove('has3d'); try { GL3D.attachGame(GL3D.canvas); } catch (e) {} if (MENU.world) { H3.World.dispose(MENU.world); MENU.world = null; } };
   GL3D.menu = MENU;
   setTimeout(() => { if (document.body.dataset.screen === 'welcomeBack') MENU.show(); }, 60);
+})();
+
+// ============================================================================
+// RETRATOS 3D (tienda, creador, tarjetas): el mismo personaje 3D dibujado en un lienzo 2D
+// ============================================================================
+(function () {
+  const H3 = HG3D;
+  const WMAP = { hacha: 'axe', guantes: 'boxing', baston: 'rune', espada: 'sword', martillo: 'hammer', lanza: 'trident', katana: 'sword', daga: 'dagger' };
+  const WCOL = { hacha: '#9aa6b8', guantes: '#e05a5a', baston: '#a98af0', espada: '#c9c9d4', martillo: '#9a9aa5', lanza: '#3fa8a0', katana: '#dcdcdc', daga: '#dcdcdc' };
+  const CAPEC = { roja: '#b3202f', azul: '#1f4fa8', negra: '#1a1a22', verde: '#2e7d46', dorada: '#c9a227', purpura: '#6b2fa0' };
+  const PX = 61; // píxeles por unidad de r=1 a escala 1 (se ajusta con la prueba)
+  window.drawCharacter3 = function (c2, cx, baseY, scale, t, bob, eq, pose) {
+    const fb = () => drawCharacter(c2, cx, baseY, scale, t, bob, eq, pose);
+    try {
+      const cv2 = c2.canvas;
+      if (!GL3D.want || GL3D.failed || /[?&]no3d/.test(location.search)) return fb();
+      const scr = document.body.dataset.screen;
+      if (scr === 'gameScreen' || (GL3D.menu && GL3D.menu.on)) return;          // el lienzo GL está ocupado
+      if (typeof gameActive !== 'undefined' && gameActive) return;
+      if (!cv2.offsetParent && cv2.id !== '') return;                       // oculto: no gastar GPU
+      if (!GL3D.init()) return fb();
+      const w = Math.max(64, Math.min(1000, cv2.width)), h = Math.max(64, Math.min(1000, cv2.height));
+      H3.resize(w, h); c2.clearRect(0, 0, cv2.width, cv2.height);
+      const S = H3.S; S.transparent = true; S.sunDir = [-0.4, 0.8, 0.6]; S.sunCol = [1.0, 0.95, 0.88]; S.sky = [0.75, 0.8, 0.95]; S.gnd = [0.36, 0.32, 0.34]; S.fogN = 50; S.fogF = 60;
+      t = t || {}; eq = eq || {};
+      const wk = t.weapon || 'hacha', cap = eq.cape ? H3.V.hexRGB(CAPEC[eq.cape] || (eq.cape === 'galaxia' ? '#3a1f7a' : '#b3202f')) : null;
+      const now = performance.now() / 1000, spin = (eq && eq.__spin) ? now * 0.7 : Math.sin(now * 0.8) * 0.5;
+      const r = 30, pxu = PX * scale / r;                                   // píxeles por unidad de mundo
+      const D = 700, fov = 2 * Math.atan(h / 2 / pxu / D);
+      const lift = (bob || 0) * 0.4;
+      const ty = (baseY + 108 * scale - h / 2) / pxu;                                      // sube el objetivo para que los pies queden en baseY
+      const el = 0.18, tx = 450 - (cx - w / 2) / pxu;                           // cámara casi de frente, algo elevada
+      H3.setCamera([tx, ty + Math.sin(el) * D, 330 + Math.cos(el) * D], [tx, ty, 330], fov, w / h);
+      // desplazar horizontalmente: proyección centrada en cx
+      H3.beginMain(w, h, now % 3600, { shadows: false });
+      H3.Char.draw({ x: 450, y: 330, lift: lift, r: r, yaw: spin + 0.35, moving: false, ph: 0, t: now, attack: -1, melee: false, traits: t, eq, capeCol: cap, model: WMAP[wk] || 'sword', wcolor: WCOL[wk] || '#c9c9d4', flash: 0, rim: [0.1, 0.1, 0.14], spinning: false });
+      S.transparent = false;
+      GL3D.frames = 0;
+      c2.drawImage(GL3D.canvas, 0, 0, w, h, 0, 0, cv2.width, cv2.height);
+    } catch (e) { console.warn('retrato 3D', e); return fb(); }
+  };
 })();
 
 </script>
