@@ -5934,10 +5934,11 @@ function update(dt) {
     if (moveTouch) {
       const mdx = moveTouch.curX - moveTouch.baseX, mdy = moveTouch.curY - moveTouch.baseY;
       const mag = Math.hypot(mdx, mdy);
-      if (mag > JOY_DEADZONE) { dx = mdx; dy = mdy * (GL3D.on ? 1.2 : 1); }
+      if (mag > JOY_DEADZONE) { dx = mdx; dy = mdy * (GL3D.on ? GL3D.vk : 1); }
       else { dx = 0; dy = 0; }
     }
 
+    if (GL3D.on && (dx || dy)) { const r_ = GL3D.rot(dx, dy); dx = r_[0]; dy = r_[1]; }
     if (dx || dy) {
       const len = Math.hypot(dx, dy);
       const spdMult = buffs.velocidad > 0 ? 1.35 : 1;
@@ -5953,7 +5954,7 @@ function update(dt) {
     if (attackTouch) {
       const adx = attackTouch.curX - attackTouch.baseX, ady = attackTouch.curY - attackTouch.baseY;
       if (Math.hypot(adx, ady) > FIRE_BTN_DEADZONE) {
-        player.angle = Math.atan2(ady * (GL3D.on ? 1.2 : 1), adx);
+        { let ax_ = adx, ay_ = ady * (GL3D.on ? GL3D.vk : 1); if (GL3D.on) { const r_ = GL3D.rot(ax_, ay_); ax_ = r_[0]; ay_ = r_[1]; } player.angle = Math.atan2(ay_, ax_); }
       }
     } else if (mouseDown) {
       player.angle = angleTo(player, mouseWorld());
@@ -7462,9 +7463,10 @@ const OV = { on: false, p0: {}, p1: {}, p2: {} };
 let G3 = null;   // { world, dist, cx, cz, t0 }
 (function () {
   const H3 = HG3D;
-  const FOV = 0.46, PITCH = 0.92;
+  const FOV = 0.78, PITCH = 0.62;
   GL3D.canvas = null; GL3D.last = 0; GL3D.q = 1; GL3D.frames = 0;
-  GL3D.kY = Math.sin(PITCH) * 0.93;
+  GL3D.kY = Math.sin(PITCH) * 0.93; GL3D.vk = 0.95 / Math.sin(PITCH); GL3D.yaw = 0;
+  GL3D.rot = function (dx, dy) { const c = Math.cos(GL3D.yaw), s = Math.sin(GL3D.yaw); return [dx * c + dy * s, -dx * s + dy * c]; };
   function mode3d() { return (typeof settings !== 'undefined' && settings.gfx) || '3d'; }
   GL3D.attachGame = function (cv) { const cont = document.getElementById('gameContainer'); if (cv.parentNode !== cont) cont.insertBefore(cv, document.getElementById('game')); cv.style.cssText = ''; };
   GL3D.init = function () {
@@ -7494,11 +7496,8 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
     try {
       if (G3 && G3.world) H3.World.dispose(G3.world);
       const world = H3.World.build({ mode: gameMode, biome, W: WORLD_W, H: WORLD_H, obstacles, hazards, terrainCanvas: terrain && terrain.canvas, seed: (Math.random() * 1e6) | 0, stadium: gameMode === 'ball', fieldL: FIELD_L, fieldR: FIELD_R, goalW: typeof GOAL_W !== 'undefined' ? GOAL_W : 190 });
-      const asp = 900 / 600, follow = gameMode === 'survival' || gameMode === 'ball';
-      let dist;
-      if (gameMode === 'ball') dist = H3.fitWorld(980, 600, PITCH, FOV, asp, 490, 300, 0.95);
-      else if (gameMode === 'survival') dist = H3.fitWorld(900, 600, PITCH, FOV, asp, 450, 300, 0.97);
-      else dist = H3.fitWorld(WORLD_W + 30, WORLD_H + 24, PITCH, FOV, asp, WORLD_W / 2, WORLD_H / 2, 0.97);
+      const follow = true, dist = 500;
+      GL3D.yaw = 0; GL3D.cx = player.x; GL3D.cz = player.y; GL3D.manual = 0;
       G3 = { world, dist, follow, t0: performance.now() };
     } catch (e) { console.warn('Error montando el mundo 3D:', e); GL3D.on = false; GL3D.failed = true; }
   };
@@ -7551,12 +7550,17 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
     // calidad automática
     if (typeof gfxLow !== 'undefined' && gfxLow && !GL3D.degraded) { GL3D.degraded = true; GL3D.q = 0.7; GL3D.frames = 0; }
     const tSec = (now / 1000) % 3600;
-    let cx = WORLD_W / 2, cz = WORLD_H / 2;
-    if (G3.follow) { cx = camera.x + 450; cz = gameMode === 'ball' ? WORLD_H / 2 : camera.y + 300; }
+    const k = Math.min(1, dt * 5);
+    GL3D.cx += (player.x - GL3D.cx) * k; GL3D.cz += (player.y + 55 - GL3D.cz) * k;
+    if (typeof keys !== 'undefined') { if (keys['q']) GL3D.manual -= dt * 1.6; if (keys['e']) GL3D.manual += dt * 1.6; }
+    const yawT = GL3D.manual + Math.max(-1, Math.min(1, (player.x - WORLD_W / 2) / (WORLD_W / 2))) * 0.32 * (gameMode === 'ball' ? 0.3 : 1);
+    GL3D.yaw += (yawT - GL3D.yaw) * Math.min(1, dt * 2.2);
+    let cx = GL3D.cx, cz = GL3D.cz;
     const zp = typeof zoomPunch !== 'undefined' ? zoomPunch : 0, shk = typeof shakeAmt !== 'undefined' ? shakeAmt : 0;
-    const dd = G3.dist * (1 - zp * 0.05), sx = (Math.random() - 0.5) * shk * 1.4, sz = (Math.random() - 0.5) * shk * 1.4;
-    const ey = Math.sin(PITCH) * dd, ez = cz + Math.cos(PITCH) * dd;
-    H3.setCamera([cx + sx, ey, ez + sz], [cx + sx, 0, cz + sz], FOV, 900 / 600);
+    const spd = player.moving ? 1 : 0; G3.zoom = (G3.zoom || 0) + (spd - (G3.zoom || 0)) * Math.min(1, dt * 2);
+    const dd = G3.dist * (1 + G3.zoom * 0.06 - zp * 0.05), sx = (Math.random() - 0.5) * shk * 1.4, sz = (Math.random() - 0.5) * shk * 1.4;
+    const eh = Math.sin(PITCH) * dd, hd = Math.cos(PITCH) * dd, ys = Math.sin(GL3D.yaw), yc = Math.cos(GL3D.yaw);
+    H3.setCamera([cx + ys * hd + sx, eh, cz + yc * hd + sz], [cx + sx, 0, cz + sz], FOV, 900 / 600);
     fadeTrees(dt);
     const shadows = !(GL3D.lowDev && gfxLow);
     if (shadows && H3.beginShadow(cx, cz, 760)) { H3.World.drawWorld(G3.world, tSec, true); drawEntities(tSec, dt, true); H3.endShadow(); }
