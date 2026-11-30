@@ -806,11 +806,15 @@
     </button>
     <button class="mode-card" id="modeHillBtn">
       <div class="mode-card-title">👑 Rey de la colina</div>
-      <div class="mode-card-desc">Mantente solo dentro de la zona para sumar puntos. Gana quien llegue a 40 o tenga más a los 100 s.</div>
+      <div class="mode-card-desc">Mantente solo dentro de la zona para sumar puntos. Gana quien llegue a la meta (35, 50 o 65 s según la dificultad) o tenga más a los 100 s.</div>
     </button>
     <button class="mode-card" id="modeWavesBtn">
       <div class="mode-card-title">🌊 Oleadas</div>
-      <div class="mode-card-desc">4 oleadas de rivales cada vez más duras, con un jefe en la 2 y en la 4. 3 vidas y recuperas vida entre oleadas.</div>
+      <div class="mode-card-desc">4 oleadas de rivales cada vez más duras, con un jefe en la 2 y en la 4. Entre 3 y 5 vidas según la dificultad, y recuperas vida entre oleadas.</div>
+    </button>
+    <button class="mode-card" id="modeEventBtn" style="border-color:#ffb300;">
+      <div class="mode-card-title">🎉 Evento de la semana</div>
+      <div class="mode-card-desc">Cargando…</div>
     </button>
     <button class="mode-card" id="modeSurvivalBtn">
       <div class="mode-card-title">🏆 Modo Supervivencia</div>
@@ -1827,6 +1831,20 @@ function accessory(acc) {
     case 'parche': part('sphere', 4.8, 0.8, 11.7, 4.6, 4.2, 1.2, [0.05, 0.05, 0.07], MAT); H.push(); H.tr(0, 6, -0.2); H.rz(-0.35); H.sc(14.2, 0.7, 13.4); H.draw(P().torus, [0.05, 0.05, 0.07], MAT); H.pop(); break;
     case 'halo': { const y = 21 + Math.sin(performance.now() / 400) * 0.8; ring(0, y, -1, 9, 0, [1, 0.9, 0.4], { emis: [1, 0.85, 0.3] }, 1.5); } break;
     case 'cuernos': [-1, 1].forEach(sd => { H.push(); H.tr(sd * 7, 10.5, 1); H.rz(-sd * 0.45); H.sc(2.6, 10, 2.6); H.draw(P().cone, [0.8, 0.1, 0.12], MAT); H.pop(); }); break;
+    case 'alas': case 'alasdemon': case 'mariposa': {
+      const fl = Math.sin(performance.now() / 260) * 0.12;
+      [-1, 1].forEach(sd => {
+        H.push(); H.tr(sd * 4, -6, -12.5); H.ry(-sd * 0.55); H.rz(sd * (0.7 + fl)); H.sc(1.55);
+        if (acc === 'alas') { for (let k = 0; k < 4; k++) part('sphere', sd * (7 + k * 5.2), -k * 2.2, 0, 8.5 - k * 1.1, 2.6, 0.9, [0.97, 0.97, 1], { spec: 0.3, emis: [0.18, 0.18, 0.22] }); }
+        else if (acc === 'alasdemon') { part('box', sd * 13, 3, 0, 26, 1.1, 0.8, [0.2, 0.05, 0.07], MAT); for (let k = 0; k < 3; k++) part('cone', sd * (8 + k * 8), -5, 0, 5.5, 12 - k * 1.5, 0.7, [0.55, 0.06, 0.1], { spec: 0.2, emis: [0.1, 0.0, 0.0] }); }
+        else { part('sphere', sd * 11, 5, 0, 12, 8.5, 0.8, [1, 0.55, 0.2], { emis: [0.45, 0.2, 0.05] }); part('sphere', sd * 9, -6, 0, 8, 6, 0.8, [0.3, 0.6, 1], { emis: [0.1, 0.2, 0.45] }); part('sphere', sd * 11, 5, 0.6, 3.5, 2.6, 0.4, [1, 0.95, 0.7], { emis: [0.6, 0.55, 0.3] }); }
+        H.pop();
+      }); } break;
+    case 'conejo': [-1, 1].forEach(sd => { H.push(); H.tr(sd * 5, 18, -1); H.rz(-sd * 0.18); part('sphere', 0, 0, 0, 3.3, 11.5, 1.7, [0.96, 0.96, 0.98], MAT); part('sphere', 0, -0.5, 1.2, 1.7, 8, 0.6, [1, 0.62, 0.72], MAT); H.pop(); }); break;
+    case 'bigote': [-1, 1].forEach(sd => { H.push(); H.tr(sd * 3.6, -4.6, 12.9); H.rz(sd * 0.35); part('sphere', 0, 0, 0, 4.4, 1.5, 1.2, [0.12, 0.08, 0.06], MAT); H.pop(); }); break;
+    case 'antenas': [-1, 1].forEach(sd => { H.push(); H.tr(sd * 5, 11, 1); H.rz(-sd * 0.3); part('cyl', 0, 6, 0, 0.5, 6, 0.5, [0.2, 0.2, 0.24], MAT); ball(0, 13, 0, 1.9, [0.4, 1, 0.5], { emis: [0.2, 0.7, 0.3] }); H.pop(); }); break;
+    case 'laurel': ring(0, 9.5, -1, 11, 0, [0.3, 0.55, 0.22], MAT, 1.4); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 0.3; if (Math.sin(a) > 0.75) continue; H.push(); H.tr(Math.cos(a) * 11, 10.2, Math.sin(a) * 11 - 1); H.rz(Math.cos(a) * 0.9); H.sc(1.5, 4, 0.9); H.draw(P().sphere, [0.36, 0.68, 0.26], MAT); H.pop(); } break;
+    case 'bufanda': ring(0, -12, 0.5, 11, Math.PI / 2, [0.85, 0.15, 0.2], MAT, 3.4); blk(5, -20, 10, 3.6, 12, 1.2, [0.85, 0.15, 0.2], MAT); break;
     case 'auriculares': H.push(); H.tr(0, 2, -1); H.sc(14.8, 2.0, 14.0); H.draw(P().torus, [0.15, 0.15, 0.18], MAT); H.pop(); [-1, 1].forEach(sd => { H.push(); H.tr(sd * 13.2, 0, -1); H.rz(Math.PI / 2); H.sc(5, 3.4, 5); H.draw(P().cylLo, [0.18, 0.18, 0.22], MAT); H.pop(); ring(sd * 15.4, 0, -1, 2.4, 0, [0.2, 0.8, 1], { emis: [0.2, 0.7, 1] }, 0.4); }); break;
   }
 }
@@ -1933,7 +1951,7 @@ function renderStatsLine() {
 }
 
 // ---------- TIENDA (100% cosmética — nada de esto afecta a las estadísticas de la Fusión) ----------
-const ACC_ICON = { gafas: '🕶️', cinta: '🎀', gorro: '🧢', corona: '👑', gato: '🐱', casco: '⛑️', mago: '🧙', antifaz: '🥷', parche: '🏴‍☠️', halo: '😇', cuernos: '😈', auriculares: '🎧' };
+const ACC_ICON = { gafas: '🕶️', cinta: '🎀', gorro: '🧢', corona: '👑', gato: '🐱', casco: '⛑️', mago: '🧙', antifaz: '🥷', parche: '🏴‍☠️', halo: '😇', cuernos: '😈', auriculares: '🎧', alas: '🪽', alasdemon: '🦇', mariposa: '🦋', conejo: '🐰', bigote: '🥸', antenas: '👽', laurel: '🌿', bufanda: '🧣' };
 const SHOP_ITEMS = {
   skin: [
     { id: 'skin_porcelana', label: 'Porcelana', value: '#ffe8d6', price: 60 },
@@ -2024,7 +2042,15 @@ const SHOP_ITEMS = {
     { id: 'acc_parche', label: 'Parche pirata', value: 'parche', price: 210, icon: ACC_ICON.parche },
     { id: 'acc_halo', label: 'Halo angelical', value: 'halo', price: 500, icon: ACC_ICON.halo },
     { id: 'acc_cuernos', label: 'Cuernos de demonio', value: 'cuernos', price: 420, icon: ACC_ICON.cuernos },
-    { id: 'acc_auriculares', label: 'Auriculares gamer', value: 'auriculares', price: 260, icon: ACC_ICON.auriculares }
+    { id: 'acc_auriculares', label: 'Auriculares gamer', value: 'auriculares', price: 260, icon: ACC_ICON.auriculares },
+    { id: 'acc_alas', label: 'Alas de ángel', value: 'alas', price: 650, icon: ACC_ICON.alas },
+    { id: 'acc_alasdemon', label: 'Alas de demonio', value: 'alasdemon', price: 650, icon: ACC_ICON.alasdemon },
+    { id: 'acc_mariposa', label: 'Alas de mariposa', value: 'mariposa', price: 600, icon: ACC_ICON.mariposa },
+    { id: 'acc_conejo', label: 'Orejas de conejo', value: 'conejo', price: 230, icon: ACC_ICON.conejo },
+    { id: 'acc_bigote', label: 'Bigote', value: 'bigote', price: 150, icon: ACC_ICON.bigote },
+    { id: 'acc_antenas', label: 'Antenas alien', value: 'antenas', price: 240, icon: ACC_ICON.antenas },
+    { id: 'acc_laurel', label: 'Corona de laurel', value: 'laurel', price: 380, icon: ACC_ICON.laurel },
+    { id: 'acc_bufanda', label: 'Bufanda', value: 'bufanda', price: 190, icon: ACC_ICON.bufanda }
   ],
   cape: [
     { id: 'cape_roja', label: 'Capa roja', value: 'roja', price: 300, css: '#b3202f' },
@@ -2725,6 +2751,7 @@ function finishRoulette(runId) {
 }
 
 function startFusionFlow(mode) {
+  eventRun = !!window.__evNext; window.__evNext = false;
   selectedMode = mode;
   currentFusion = applyTraining(generateFusion());
   clearRouletteTimers();
@@ -3175,7 +3202,7 @@ let settings = Object.assign({}, DEFAULT_SETTINGS, (() => { try { return JSON.pa
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} markLocalChange(); }
 const I18N_EN = {
 // ---- HTML estático ----
-'4 oleadas de rivales cada vez más duras, con un jefe en la 2 y en la 4. 3 vidas y recuperas vida entre oleadas.':'4 waves of increasingly tough rivals, with a boss on waves 2 and 4. 3 lives, and you recover health between waves.',
+'4 oleadas de rivales cada vez más duras, con un jefe en la 2 y en la 4. Entre 3 y 5 vidas según la dificultad, y recuperas vida entre oleadas.':'4 waves of increasingly tough rivals, with a boss on waves 2 and 4. 3 to 5 lives depending on difficulty, and you recover health between waves.',
 'Ajustes':'Settings','Autoapuntado activo:':'Auto-aim active:','Ayuda':'Help','Bienvenido de vuelta':'Welcome back',
 'Calidad actual: representación vectorial procedural. Estos mismos rasgos alimentarán, más adelante, un retrato estilo anime generado con IA.':'Current quality: procedural vector art. These same traits will later feed an AI-generated anime-style portrait.',
 'Cerrar':'Close','Cerrar sesión':'Log out','Color de pelo':'Hair color','Color de ropa':'Outfit color',
@@ -3192,7 +3219,7 @@ const I18N_EN = {
 'Ganas horas jugando partidas (más por victorias, eliminaciones y tiempo) y cobrando logros':'You earn hours by playing matches (more for wins, eliminations and time) and by claiming achievements',
 'Generando tu Fusión':'Generating your Fusion','Gira el móvil en horizontal para jugar':'Rotate your phone to landscape to play','Girando la ruleta…':'Spinning the wheel…',
 'Has derrotado a suficientes rivales':'You have defeated enough rivals','Iniciar sesión':'Log in','Jugar':'Play','Jugar otra vez':'Play again','Listo':'Done',
-'Mantente solo dentro de la zona para sumar puntos. Gana quien llegue a 40 o tenga más a los 100 s.':'Stay alone inside the zone to score points. First to 40 wins, or whoever has more at 100 s.',
+'Mantente solo dentro de la zona para sumar puntos. Gana quien llegue a la meta (35, 50 o 65 s según la dificultad) o tenga más a los 100 s.':'Stay alone inside the zone to score points. First to the goal (35, 50 or 65 s depending on difficulty) wins, or whoever has more at 100 s.',
 'Mapa clásico y partidas rápidas: gana quien derrote a 6 rivales. Reapareces al morir.':'Classic map, quick matches: first to defeat 6 rivals wins. You respawn when you die.',
 'Mapa grande con 8 rivales que también luchan entre ellos y una tormenta que se va cerrando. Sin reaparecer: gana quien quede en pie.':'Big map with 8 rivals who also fight each other, and a closing storm. No respawns: last one standing wins.',
 'Mejoras permanentes para tu personaje, con una moneda distinta a los fragmentos':'Permanent upgrades for your character, using a different currency than shards',
@@ -3214,7 +3241,7 @@ const I18N_EN = {
 'Modo sin conexión a la nube: la cuenta funciona solo en este dispositivo hasta que se active el servidor en línea.':'Cloud offline mode: the account works only on this device until the online server is enabled.',
 'Modo Arena':'Arena Mode','Normal':'Normal','Modo 3v3 Balón':'3v3 Ball Mode','Pase':'Pass','Color de tu tarjeta de equipo':'Your team card color','Música':'Music',
 'Logros':'Achievements','Aparecer en el ranking online':'Appear on the online leaderboard','Modo Supervivencia':'Survival Mode','Ranking y amigos':'Leaderboard & friends',
-'Rey de la colina':'King of the Hill','Iniciar sesión / Crear cuenta':'Log in / Create account','Mejoras':'Upgrades','Diarias':'Daily','Vibración (Android)':'Vibration (Android)',
+'Rey de la colina':'King of the Hill','Evento de la semana':'Weekly event','Lluvia de orbes':'Orb rain','Cristal':'Glass','Turbo':'Turbo','Duros de matar':'Tough guys','Orbes por todo el mapa: curación, escudo, velocidad y munición sin parar. Modo Arena con fragmentos x2. Cambia cada semana.':'Orbs all over the map: healing, shield, speed and ammo non-stop. Arena mode with shards x2. Changes every week.','Todos, tú y los rivales, con la mitad de vida. Cada golpe cuenta. Modo Arena con fragmentos x2. Cambia cada semana.':'Everyone, you and your rivals, has half health. Every hit counts. Arena mode with shards x2. Changes every week.','Todos se mueven un 30% más rápido. ¡Partidas locas! Modo Arena con fragmentos x2. Cambia cada semana.':'Everyone moves 30% faster. Crazy matches! Arena mode with shards x2. Changes every week.','Todos con casi el doble de vida. Combates largos y épicos. Modo Arena con fragmentos x2. Cambia cada semana.':'Everyone has almost double health. Long, epic fights. Arena mode with shards x2. Changes every week.','Evento de la semana: Lluvia de orbes':'Weekly event: Orb rain','Evento de la semana: Cristal':'Weekly event: Glass','Evento de la semana: Turbo':'Weekly event: Turbo','Evento de la semana: Duros de matar':'Weekly event: Tough guys','Iniciar sesión / Crear cuenta':'Log in / Create account','Mejoras':'Upgrades','Diarias':'Daily','Vibración (Android)':'Vibration (Android)',
 'Efectos':'Effects','Difícil':'Hard','Tamaño de botones táctiles':'Touch button size','Fácil':'Easy','Oleadas':'Waves',
 'Idioma':'Language','Language':'Language',
 'Antes de seguir':'Before you continue','Aceptar y continuar':'Accept and continue','No acepto: cerrar sesión':"I don't accept: log out",'Si no aceptas, puedes seguir jugando sin cuenta.':'If you do not accept, you can keep playing without an account.',
@@ -4785,6 +4812,7 @@ function spawnBotFinish(b) {
 let bots = [spawnBot(), spawnBot()];
 let kills = 0;
 const TARGET_KILLS = 6;
+function waveLives() { return ({ facil: 5, normal: 4, dificil: 3 })[settings.difficulty] || 4; }
 const MAX_LIVES = 5; // en Arena, si mueres 5 veces en la misma partida, pierdes
 let deathsThisMatch = 0;
 const projectiles = [];
@@ -6150,7 +6178,7 @@ function damagePlayer(dmg, quiet) { if (!quiet) vib(25);
       flashMessage('Has caído… vuelves en 3 s', 1600);
     } else if (arenaLike()) {
       deathsThisMatch++;
-      const maxL = gameMode === 'waves' ? 3 : gameMode === 'hill' ? 99 : MAX_LIVES;
+      const maxL = gameMode === 'waves' ? waveLives() : gameMode === 'hill' ? 99 : MAX_LIVES;
       const livesLeft = maxL - deathsThisMatch;
       const livesEl = document.getElementById('livesLeft');
       if (livesEl) livesEl.textContent = Math.max(0, livesLeft);
@@ -6159,7 +6187,7 @@ function damagePlayer(dmg, quiet) { if (!quiet) vib(25);
         setTimeout(() => endMatch(false), 1500);
       } else {
         flashMessage(gameMode === 'hill' ? 'Has caído... reapareciendo' : `Has caído... reapareciendo (${livesLeft} ${livesLeft === 1 ? 'vida' : 'vidas'})`, 1500);
-        setTimeout(() => { player.hp = player.maxHp; player.x = W / 2; player.y = H / 2; player.alive = true; }, 1500);
+        setTimeout(() => { player.hp = player.maxHp; if (gameMode === 'hill') { player.x = W * 0.12; player.y = H / 2; } else { player.x = W / 2; player.y = H / 2; } player.alive = true; }, gameMode === 'hill' ? ({ facil: 1500, normal: 3000, dificil: 4500 })[settings.difficulty] || 3000 : 1500);
       }
     } else {
       flashMessage('Has caído...', 1200);
@@ -7047,7 +7075,7 @@ function stormBotFlee(bot, dt) {
   return false;
 }
 let hill = null;
-function initHill() { hill = { x: WORLD_W / 2, y: WORLD_H / 2, r: 100, p: 0, b: 0, t: 0, goal: 40, limit: 100, owner: 'n' }; obstacles = obstacles.filter(o => Math.hypot(o.x - hill.x, o.y - hill.y) > hill.r + o.r + 20); }
+function initHill() { hill = { x: WORLD_W / 2, y: WORLD_H / 2, r: 100, p: 0, b: 0, t: 0, goal: ({ facil: 35, normal: 50, dificil: 65 })[settings.difficulty] || 50, limit: 100, owner: 'n' }; obstacles = obstacles.filter(o => Math.hypot(o.x - hill.x, o.y - hill.y) > hill.r + o.r + 20); }
 function hillBotTravel(bot, dt) {
   const dz = dist(bot, hill), dE = player.alive ? dist(bot, player) : 999;
   if (dz > hill.r * 0.6 && dE > 190) { const a = Math.atan2(hill.y - bot.y, hill.x - bot.x); bot.x += Math.cos(a) * bot.speed * dt; bot.y += Math.sin(a) * bot.speed * dt; bot.angle = a; bot.moving = true; bot.walkPhase += dt * 11; pushOutOfObstacles(bot); return true; }
@@ -7073,11 +7101,11 @@ function drawHill() {
 // ---------- OLEADAS ----------
 let wave = null;
 function spawnWave(n) {
-  const isBoss = n % 2 === 0, cnt = Math.min(5, n + 1); bots = [];
+  const isBoss = n % 2 === 0, cnt = Math.min(({ facil: 3, normal: 4, dificil: 5 })[settings.difficulty] || 4, n + 1); bots = [];
   const place = b => { for (let k = 0; k < 20; k++) { b.x = rand(60, WORLD_W - 60); b.y = rand(60, WORLD_H - 60); if (Math.hypot(b.x - WORLD_W / 2, b.y - WORLD_H / 2) > 230) break; } };
   for (let i = 0; i < cnt; i++) { const b = spawnBot(); place(b); bots.push(b); }
   if (isBoss) {
-    const b = spawnBot(); b.isBoss = true; b.r = 30; b.maxHp = b.hp = Math.round((300 + n * 50) * curDiff().hp); b.baseDamage = Math.round(b.baseDamage * 1.35); b.speed = b.baseSpeed = b.speed * 0.92; b.color = '#ff3030'; b.traits.outfit = '#7a0f0f'; place(b); bots.push(b);
+    const b = spawnBot(); b.isBoss = true; b.r = 30; b.maxHp = b.hp = Math.round((220 + n * 35) * curDiff().hp); b.baseDamage = Math.round(b.baseDamage * 1.15); b.speed = b.baseSpeed = b.speed * 0.92; b.color = '#ff3030'; b.traits.outfit = '#7a0f0f'; place(b); bots.push(b);
   }
   wave.n = n; wave.cleared = false; wave.timer = 2;
   if (gameActive) setMusic(isBoss ? 'tense' : 'battle');
@@ -7091,7 +7119,7 @@ function updateWaves(dt) {
   if (alive > 0) { wave.timer = 2; wave.cleared = false; return; }
   if (!wave.cleared) { wave.cleared = true; if (wave.n >= wave.max) { flashMessage('¡Todas las oleadas superadas!', 1500); setTimeout(() => { if (gameActive) endMatch(true); }, 1500); } else flashMessage(`Oleada ${wave.n} superada · +35% de vida`, 1600); }
   if (wave.n >= wave.max) return;
-  wave.timer -= dt; if (wave.timer <= 0) { player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.35); spawnWave(wave.n + 1); }
+  wave.timer -= dt; if (wave.timer <= 0) { player.hp = Math.min(player.maxHp, player.hp + player.maxHp * (({ facil: 0.6, normal: 0.45, dificil: 0.35 })[settings.difficulty] || 0.45)); spawnWave(wave.n + 1); }
 }
 function drawModeExtras() {
   if (storm) { ctx.save(); ctx.fillStyle = 'rgba(210,30,30,0.3)'; ctx.beginPath(); ctx.rect(camera.x - 60, camera.y - 60, W + 120, H + 120); ctx.arc(storm.cx, storm.cy, storm.r, 0, Math.PI * 2, true); ctx.fill('evenodd'); ctx.strokeStyle = 'rgba(255,90,90,0.9)'; ctx.lineWidth = 5; ctx.setLineDash([16, 10]); ctx.lineDashOffset = -performance.now() / 30; ctx.beginPath(); ctx.arc(storm.cx, storm.cy, storm.r, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
@@ -7135,7 +7163,7 @@ function startMatch(savedTraits, fusion, mode) {
   } else if (gameMode === 'hill') {
     WORLD_W = W; WORLD_H = H;
     obstacles = generateObstacles(WORLD_W, WORLD_H, 8);
-    bots = [spawnBot(), spawnBot(), spawnBot()];
+    bots = []; for (let i_ = 0; i_ < (({ facil: 3, normal: 4, dificil: 5 })[settings.difficulty] || 4); i_++) bots.push(spawnBot());
     initHill();
   } else if (gameMode === 'waves') {
     WORLD_W = W; WORLD_H = H;
@@ -7179,7 +7207,7 @@ function startMatch(savedTraits, fusion, mode) {
   document.getElementById('scoreBoard').innerHTML = gameMode === 'tutorial' ? ''
     : gameMode === 'ball' ? ''
     : gameMode === 'hill' ? '<span id="hillTxt"></span>'
-    : gameMode === 'waves' ? '<span id="waveTxt"></span><br>Vidas: <span id="livesLeft">3</span>'
+    : gameMode === 'waves' ? '<span id="waveTxt"></span><br>Vidas: <span id="livesLeft">' + waveLives() + '</span>'
     : gameMode === 'survival'
     ? `Rivales vivos: <span id="kills">${bots.length}</span><br><span id="stormTxt"></span>`
     : `Rivales derrotados: <span id="kills">0</span> / <span id="killTarget">${TARGET_KILLS}</span><br>Vidas: <span id="livesLeft">${MAX_LIVES}</span>`;
@@ -7398,7 +7426,7 @@ function endMatch(won) {
   if (!stats.rarestFusion || RARITY_RANK[fusionRarity] > RARITY_RANK[stats.rarestFusion]) stats.rarestFusion = fusionRarity;
   const lootLv = (stats.train || {}).loot || 0;
   const newbie = stats.matches <= 5 && gameMode !== 'tutorial';
-  const fragmentsEarned = Math.round((10 + killsThisMatch * (gameMode === 'ball' ? 15 : 4) + (won ? 40 : 0)) * (1 + 0.05 * lootLv) * curDiff().reward * (newbie ? 2 : 1));
+  const fragmentsEarned = Math.round((10 + killsThisMatch * (gameMode === 'ball' ? 15 : 4) + (won ? 40 : 0)) * (1 + 0.05 * lootLv) * curDiff().reward * (newbie ? 2 : 1) * (eventRun && gameMode === 'arena' ? 2 : 1));
   stats.fragments += fragmentsEarned;
   const hoursEarned = Math.max(1, Math.round((1 + parseFloat(elapsed) / 45 + killsThisMatch * (gameMode === 'ball' ? 1.5 : 0.6) + (won ? 4 : 0)) * curDiff().reward));
   stats.hours = (stats.hours || 0) + hoursEarned;
@@ -7414,7 +7442,7 @@ function endMatch(won) {
     <div><div class="fusion-stat-label">${gameMode === 'ball' ? 'Rondas ganadas' : gameMode === 'survival' ? 'Rivales eliminados' : 'Rivales derrotados'}</div><div class="fusion-stat-value">${killsThisMatch}</div></div>
     <div><div class="fusion-stat-label">Tiempo de partida</div><div class="fusion-stat-value">${elapsed}s</div></div>
     <div style="grid-column: 1 / -1;"><div class="fusion-stat-label">Tu Fusión</div><div class="fusion-stat-value">${player.fusion.rarity}: ${player.fusion.picks.map(p => p.name).join(' + ')}</div></div>
-    <div style="grid-column: 1 / -1;"><div class="fusion-stat-label">Fragmentos ganados</div><div class="fusion-stat-value">🔶 +${fragmentsEarned} (total: ${stats.fragments})${newbie ? ' · 🎁 ¡Bono de principiante x2! (tus 5 primeras partidas)' : ''}</div></div>
+    <div style="grid-column: 1 / -1;"><div class="fusion-stat-label">Fragmentos ganados</div><div class="fusion-stat-value">🔶 +${fragmentsEarned} (total: ${stats.fragments})${newbie ? ' · 🎁 ¡Bono de principiante x2! (tus 5 primeras partidas)' : ''}${eventRun && gameMode === 'arena' ? ' · 🎉 ¡Evento x2!' : ''}</div></div>
     <div style="grid-column: 1 / -1;"><div class="fusion-stat-label">Horas de entrenamiento ganadas</div><div class="fusion-stat-value">⏱ +${hoursEarned} (total: ${stats.hours})</div></div>
     <div style="grid-column: 1 / -1;"><div class="fusion-stat-label">Pase de temporada</div><div class="fusion-stat-value">🎖 +${xpEarned} XP · Nivel ${lvA}${lvA > lvB ? ' — ¡has subido de nivel! Cobra el premio en Entrenamiento → Pase' : ''}</div></div>
   `;
@@ -7441,6 +7469,29 @@ document.getElementById('backToMenuBtn').addEventListener('click', () => {
       try { if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape'); } catch (e) {}
     } catch (e) {}
   });
+})();
+
+
+// ---------- EVENTO SEMANAL ----------
+let eventRun = false;
+const EVENTS = [
+  { id: 'orbes', name: 'Lluvia de orbes', desc: 'Orbes por todo el mapa: curación, escudo, velocidad y munición sin parar.', apply() { powerupCfg = { max: 7, interval: 2.5, initial: 5 }; } },
+  { id: 'cristal', name: 'Cristal', desc: 'Todos, tú y los rivales, con la mitad de vida. Cada golpe cuenta.', apply() { const h = o => { o.maxHp = Math.round(o.maxHp * 0.5); o.hp = o.maxHp; }; h(player); bots.forEach(h); } },
+  { id: 'turbo', name: 'Turbo', desc: 'Todos se mueven un 30% más rápido. ¡Partidas locas!', apply() { const f = o => { o.speed *= 1.3; if (o.baseSpeed) o.baseSpeed *= 1.3; }; f(player); bots.forEach(f); } },
+  { id: 'duros', name: 'Duros de matar', desc: 'Todos con casi el doble de vida. Combates largos y épicos.', apply() { const h = o => { o.maxHp = Math.round(o.maxHp * 1.8); o.hp = o.maxHp; }; h(player); bots.forEach(h); } }
+];
+function curEvent() { return EVENTS[Math.floor(Date.now() / (7 * 864e5)) % EVENTS.length]; }
+(function () {
+  const btn = document.getElementById('modeEventBtn'); if (!btn) return;
+  const ev = curEvent();
+  btn.querySelector('.mode-card-title').textContent = '🎉 Evento de la semana: ' + ev.name;
+  btn.querySelector('.mode-card-desc').textContent = ev.desc + ' Modo Arena con fragmentos x2. Cambia cada semana.';
+  btn.addEventListener('click', () => { initAudio(); playSfx('click'); window.__evNext = true; startFusionFlow('arena'); });
+  const __sm = startMatch;
+  startMatch = function (a, b, c) {
+    __sm(a, b, c);
+    if (eventRun && gameMode === 'arena') { const e = curEvent(); e.apply(); setTimeout(() => flashMessage('🎉 ' + e.name + ' · fragmentos x2', 2600), 400); }
+  };
 })();
 
 let last = performance.now();
