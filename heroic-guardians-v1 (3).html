@@ -652,6 +652,20 @@
   .consent-row a, .acc-legal a, .set-links a { color: var(--accent); }
   .set-links { font-size: 12px; margin-top: 10px; display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; }
   .set-btn { width: 100%; margin-top: 8px; padding: 9px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; }
+  /* ===== HUD más vistoso ===== */
+  .barBg { height: 19px; border: 2px solid rgba(255,255,255,0.2); background: linear-gradient(#07090f, #1a1e2c); border-radius: 11px; box-shadow: 0 3px 8px rgba(0,0,0,0.55), inset 0 2px 5px rgba(0,0,0,0.65); position: relative; }
+  .barFill { position: relative; border-radius: 9px; box-shadow: 0 0 12px currentColor; }
+  .barFill::after { content: ''; position: absolute; left: 4px; right: 4px; top: 2px; height: 36%; border-radius: 6px; background: linear-gradient(rgba(255,255,255,0.6), rgba(255,255,255,0)); }
+  #hpFill { background: linear-gradient(180deg, #9af065, #3aa93a); color: #6fdc46; }
+  #reloadFill { background: linear-gradient(180deg, #62dfff, #1788c8); color: #44c6f0; }
+  #superFill { background: linear-gradient(180deg, #ffe27a, #ff8a00); color: #ffb21f; }
+  #hud > div:first-child { font-weight: 800; letter-spacing: 1px; font-size: 12px; text-transform: uppercase; color: #dff6d0; }
+  #superText { text-shadow: 0 0 8px rgba(255,170,0,0.6), 1px 1px 2px #000; }
+  #scoreBoard { background: linear-gradient(rgba(14,18,32,0.7), rgba(8,10,18,0.6)); border: 1px solid rgba(255,255,255,0.16); padding: 9px 15px; border-radius: 15px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,0.45); backdrop-filter: blur(4px); line-height: 1.5; }
+  #centerMsg { font-size: 46px; letter-spacing: 1px; -webkit-text-stroke: 2.5px #4a2b00; paint-order: stroke fill; text-shadow: 0 4px 0 #7a4a00, 0 8px 18px rgba(0,0,0,0.5); animation: msgPop 0.38s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes msgPop { from { transform: translate(-50%, -50%) scale(0.45); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+  #muteBtn, #helpBtn { backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
+  #gameContainer { box-shadow: 0 10px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06), 0 0 60px rgba(255,140,40,0.08); }
 </style>
 </head>
 <body>
@@ -1101,7 +1115,7 @@ function freeMesh(m) { if (m && gl) gl.deleteBuffer(m.buf); }
 // ---------- shaders ----------
 const VS = `
 attribute vec3 aPos; attribute vec3 aNrm; attribute vec2 aUv; attribute vec4 aCol;
-uniform mat4 uVP; uniform mat4 uModel; uniform mat3 uNM; uniform mat4 uSM; uniform float uTime; uniform float uMode; uniform float uWind;
+uniform mat4 uVP; uniform mat4 uModel; uniform mat3 uNM; uniform mat4 uSM; uniform float uTime; uniform float uMode; uniform float uWind; uniform float uOutW;
 varying vec3 vW; varying vec3 vN; varying vec2 vUv; varying vec4 vCol; varying vec3 vSh;
 void main(){
   vec4 w = uModel * vec4(aPos, 1.0);
@@ -1111,6 +1125,7 @@ void main(){
     w.x += sin(uTime * 1.9 + ph) * k * 1.7 + sin(uTime * 4.3 + ph * 2.0) * k * 0.35;
     w.z += cos(uTime * 1.4 + ph * 1.3) * k * 1.1;
   }
+  if (uMode > 7.5 && uMode < 8.5) { w.xyz += normalize(uNM * aNrm) * uOutW; }
   vW = w.xyz; vN = normalize(uNM * aNrm); vUv = aUv; vCol = aCol;
   vec4 s = uSM * w; vSh = s.xyz / s.w * 0.5 + 0.5;
   gl_Position = uVP * w;
@@ -1156,6 +1171,25 @@ vec3 lavaCol(vec2 p, float t){
   return mix(hot, crust, crack * 0.9);
 }
 void main(){
+  if (uMode > 7.5 && uMode < 8.5) {
+    float dd8 = length(uEye - vW); float ff8 = clamp((dd8 - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
+    gl_FragColor = vec4(mix(uColor.rgb, uFogCol, ff8 * ff8), 1.0); return;
+  }
+  if (uMode > 8.5 && uMode < 9.5) {
+    vec3 dr = normalize(vW - uEye);
+    float h = clamp(dr.y, 0.0, 1.0);
+    vec3 zen = uSkyCol * 1.18 + vec3(0.02, 0.05, 0.12), hor = mix(uFogCol, uSkyCol, 0.4) * 0.96;
+    vec3 sc = mix(hor, zen, pow(h, 0.5));
+    float sd = max(dot(dr, normalize(uSunDir)), 0.0);
+    sc += uSunCol * (pow(sd, 700.0) * 2.6 + pow(sd, 40.0) * 0.30 + pow(sd, 6.0) * 0.06);
+    vec2 cp = dr.xz / (dr.y + 0.22) * 1.5 + vec2(uTime * 0.012, uTime * 0.004);
+    float cl = smoothstep(0.50, 0.82, fbm(cp * 1.15)) * smoothstep(0.02, 0.22, dr.y);
+    vec3 ccol = vec3(0.86, 0.88, 0.94) * (0.82 + 0.22 * pow(sd, 3.0)) + uSunCol * 0.08 * pow(sd, 4.0);
+    sc = mix(sc, ccol * (0.7 + 0.3 * h), cl * 0.62);
+    sc = mix(vec3(dot(sc, vec3(0.3, 0.59, 0.11))), sc, 1.3);
+    sc = sc / (1.0 + sc * 0.18);
+    gl_FragColor = vec4(sc, 1.0); return;
+  }
   if (uMode > 6.5 && uMode < 7.5) {
     vec3 c0 = (uUseVC > 0.5 ? vCol.rgb : vec3(1.0)) * uColor.rgb;
     float fl = 0.85 + 0.15 * sin(uTime * 7.0 + vW.x * 0.3 + vW.z * 0.23);
@@ -1266,7 +1300,7 @@ function init(canvas, opts) {
   hasDeriv = !!gl.getExtension('OES_standard_derivatives');
   prog = mkProg(VS, FS, hasDeriv ? '#define HAS_DERIV\n' : '');
   sprog = mkProg(SVS, SFS);
-  U = uniforms(prog, ['uVP', 'uModel', 'uNM', 'uSM', 'uTime', 'uMode', 'uWind', 'uTex', 'uShadow', 'uHasTex', 'uColor', 'uUseVC', 'uSunDir', 'uSunCol', 'uSkyCol', 'uGndCol', 'uEye', 'uFogCol', 'uFog', 'uSpec', 'uShine', 'uRim', 'uFlash', 'uShadowOn', 'uRecv', 'uTexel', 'uEmis', 'uBump', 'uTint', 'uAlpha', 'uWrap', 'uBiomeA', 'uBiomeB']);
+  U = uniforms(prog, ['uVP', 'uModel', 'uNM', 'uSM', 'uTime', 'uMode', 'uWind', 'uTex', 'uShadow', 'uHasTex', 'uColor', 'uUseVC', 'uSunDir', 'uSunCol', 'uSkyCol', 'uGndCol', 'uEye', 'uFogCol', 'uFog', 'uSpec', 'uShine', 'uRim', 'uFlash', 'uShadowOn', 'uRecv', 'uOutW', 'uTexel', 'uEmis', 'uBump', 'uTint', 'uAlpha', 'uWrap', 'uBiomeA', 'uBiomeB']);
   SU = uniforms(sprog, ['uVP', 'uModel']);
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); gl.frontFace(gl.CCW);
   gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -1339,6 +1373,7 @@ function beginShadow(cx, cz, half) {
 function endShadow() { gl.cullFace(gl.BACK); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.enable(gl.BLEND); curPass = 0; }
 function beginMain(W, H, time, opt) {
   opt = opt || {};
+  ppBegin();
   gl.viewport(0, 0, cv.width, cv.height);
   { const k_ = S.transparent ? 0 : 1; gl.clearColor(S.clear[0] * k_, S.clear[1] * k_, S.clear[2] * k_, k_); } gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.useProgram(prog); lastProg = prog; curPass = 0;
@@ -1349,6 +1384,95 @@ function beginMain(W, H, time, opt) {
   gl.uniform3fv(U.uBiomeA, S.biomeA); gl.uniform3fv(U.uBiomeB, S.biomeB); gl.uniform3fv(U.uTint, S.tint);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, shadow.tex); gl.uniform1i(U.uShadow, 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.uTex, 0);
   setMat({}); // valores por defecto
+}
+
+// ---------- POSTPROCESO: bloom + FXAA + viñeta + gradación de color ----------
+const PP = { ok: undefined, active: false, w: 0, h: 0 };
+function ppProg(fs) {
+  const vs = 'attribute vec2 aP; varying vec2 vUv; void main(){ vUv = aP * 0.5 + 0.5; gl_Position = vec4(aP, 0.0, 1.0); }';
+  const p = gl.createProgram(); gl.attachShader(p, mkShader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mkShader(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec2 vUv;\n' + fs));
+  gl.bindAttribLocation(p, 0, 'aP'); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('pp link: ' + gl.getProgramInfoLog(p)); return p;
+}
+function ppTarget(w, h, depth) {
+  const t = { w, h, tex: gl.createTexture(), fbo: gl.createFramebuffer(), rb: null };
+  gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
+  if (depth) { t.rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, t.rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, t.rb); }
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE; gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (!ok) throw new Error('pp fbo');
+  return t;
+}
+function ppFree(t) { if (!t) return; gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); if (t.rb) gl.deleteRenderbuffer(t.rb); }
+function ppInit() {
+  PP.pBright = ppProg('uniform sampler2D uT; uniform float uThr; void main(){ vec3 c = texture2D(uT, vUv).rgb; float l = dot(c, vec3(0.299, 0.587, 0.114)); float k = smoothstep(uThr, uThr + 0.25, l); gl_FragColor = vec4(c * k * 1.15, 1.0); }');
+  PP.pBlur = ppProg('uniform sampler2D uT; uniform vec2 uD; void main(){ vec3 s = texture2D(uT, vUv).rgb * 0.227; s += (texture2D(uT, vUv + uD * 1.385).rgb + texture2D(uT, vUv - uD * 1.385).rgb) * 0.3162; s += (texture2D(uT, vUv + uD * 3.23).rgb + texture2D(uT, vUv - uD * 3.23).rgb) * 0.0703; gl_FragColor = vec4(s, 1.0); }');
+  PP.pFinal = ppProg(`uniform sampler2D uT; uniform sampler2D uB; uniform vec2 uR; uniform float uBloom; uniform float uVig; uniform float uSat; uniform float uCon; uniform vec3 uTintC;
+  vec3 fxaa(vec2 uv, vec2 rcp){
+    vec3 luma = vec3(0.299, 0.587, 0.114);
+    vec3 cNW = texture2D(uT, uv + vec2(-1.0, -1.0) * rcp).rgb, cNE = texture2D(uT, uv + vec2(1.0, -1.0) * rcp).rgb, cSW = texture2D(uT, uv + vec2(-1.0, 1.0) * rcp).rgb, cSE = texture2D(uT, uv + vec2(1.0, 1.0) * rcp).rgb, cM = texture2D(uT, uv).rgb;
+    float lNW = dot(cNW, luma), lNE = dot(cNE, luma), lSW = dot(cSW, luma), lSE = dot(cSE, luma), lM = dot(cM, luma);
+    float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE))), lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+    vec2 dir = vec2(-((lNW + lNE) - (lSW + lSE)), ((lNW + lSW) - (lNE + lSE)));
+    float dr = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);
+    float rd = 1.0 / (min(abs(dir.x), abs(dir.y)) + dr);
+    dir = min(vec2(8.0), max(vec2(-8.0), dir * rd)) * rcp;
+    vec3 a = 0.5 * (texture2D(uT, uv + dir * (1.0 / 3.0 - 0.5)).rgb + texture2D(uT, uv + dir * (2.0 / 3.0 - 0.5)).rgb);
+    vec3 b = a * 0.5 + 0.25 * (texture2D(uT, uv + dir * -0.5).rgb + texture2D(uT, uv + dir * 0.5).rgb);
+    float lB = dot(b, luma);
+    return (lB < lMin || lB > lMax) ? a : b;
+  }
+  void main(){
+    vec3 c = fxaa(vUv, uR);
+    c += texture2D(uB, vUv).rgb * uBloom;
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(l), c, uSat);
+    c = mix(c, c * c * (3.0 - 2.0 * c), uCon);
+    c *= uTintC;
+    vec2 q = vUv - 0.5; float v = clamp(1.0 - dot(q, q) * uVig * 2.2, 0.0, 1.0);
+    c *= mix(1.0, v, 0.6);
+    gl_FragColor = vec4(c, 1.0);
+  }`);
+  PP.uB = uniforms(PP.pBright, ['uT', 'uThr']); PP.uBl = uniforms(PP.pBlur, ['uT', 'uD']); PP.uF = uniforms(PP.pFinal, ['uT', 'uB', 'uR', 'uBloom', 'uVig', 'uSat', 'uCon', 'uTintC']);
+  PP.vbo = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, PP.vbo); gl.bufferData(gl.ARRAY_BUFFER, new F32([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  PP.ok = true;
+}
+function ppBegin() {
+  if (!S.post || S.transparent || PP.ok === false) { PP.active = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); return; }
+  try {
+    if (PP.ok === undefined) ppInit();
+    if (PP.w !== cv.width || PP.h !== cv.height || !PP.scene) {
+      ppFree(PP.scene); ppFree(PP.b1); ppFree(PP.b2);
+      PP.w = cv.width; PP.h = cv.height; const bw = Math.max(16, PP.w >> 2), bh = Math.max(16, PP.h >> 2);
+      PP.scene = ppTarget(PP.w, PP.h, true); PP.b1 = ppTarget(bw, bh, false); PP.b2 = ppTarget(bw, bh, false);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, PP.scene.fbo); PP.active = true;
+  } catch (e) { PP.ok = false; PP.active = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (typeof console !== 'undefined') console.warn('postproceso desactivado', e); }
+}
+function ppEnd() {
+  if (!PP.active) return; PP.active = false;
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.depthMask(true);
+  gl.bindBuffer(gl.ARRAY_BUFFER, PP.vbo); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3);
+  const quad = () => gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4), bw = PP.b1.w, bh = PP.b1.h;
+  gl.activeTexture(gl.TEXTURE0);
+  // 1) zonas brillantes a 1/4 de resolución
+  gl.bindFramebuffer(gl.FRAMEBUFFER, PP.b1.fbo); gl.viewport(0, 0, bw, bh); gl.useProgram(PP.pBright); gl.bindTexture(gl.TEXTURE_2D, PP.scene.tex); gl.uniform1i(PP.uB.uT, 0); gl.uniform1f(PP.uB.uThr, S.bloomThr === undefined ? 0.62 : S.bloomThr); quad();
+  // 2) desenfoque separable (2 iteraciones)
+  gl.useProgram(PP.pBlur); gl.uniform1i(PP.uBl.uT, 0);
+  for (let i = 0; i < 2; i++) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, PP.b2.fbo); gl.bindTexture(gl.TEXTURE_2D, PP.b1.tex); gl.uniform2f(PP.uBl.uD, 1 / bw, 0); quad();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, PP.b1.fbo); gl.bindTexture(gl.TEXTURE_2D, PP.b2.tex); gl.uniform2f(PP.uBl.uD, 0, 1 / bh); quad();
+  }
+  // 3) composición final al lienzo
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(PP.pFinal);
+  gl.bindTexture(gl.TEXTURE_2D, PP.scene.tex); gl.uniform1i(PP.uF.uT, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, PP.b1.tex); gl.uniform1i(PP.uF.uB, 1);
+  gl.uniform2f(PP.uF.uR, 1 / cv.width, 1 / cv.height); gl.uniform1f(PP.uF.uBloom, S.bloom === undefined ? 0.5 : S.bloom); gl.uniform1f(PP.uF.uVig, S.vig === undefined ? 0.55 : S.vig);
+  gl.uniform1f(PP.uF.uSat, S.sat === undefined ? 1.14 : S.sat); gl.uniform1f(PP.uF.uCon, S.con === undefined ? 0.3 : S.con); gl.uniform3fv(PP.uF.uTintC, S.grade || [1.02, 1.0, 0.97]);
+  quad();
+  gl.activeTexture(gl.TEXTURE0);
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.enable(gl.BLEND); lastProg = null;
 }
 function norm3(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }
 // Material por defecto / cambios
@@ -1379,12 +1503,20 @@ function drawStatic(m, mat) {
 }
 // Dibuja una malla con la matriz actual de la pila (personajes, objetos dinámicos)
 const UC = {};
+const OL = { w: 0, c: [0.07, 0.04, 0.06], skip: false };
 function u1(name, v) { if (UC[name] !== v) { UC[name] = v; gl.uniform1f(U[name], v); } }
 function u3(name, v) { const o = UC[name]; if (!o || o[0] !== v[0] || o[1] !== v[1] || o[2] !== v[2]) { UC[name] = [v[0], v[1], v[2]]; gl.uniform3f(U[name], v[0], v[1], v[2]); } }
 function draw(m, color, mat) {
   if (!m || !m.count) return;
   if (curPass) { gl.uniformMatrix4fv(SU.uModel, false, cur); bindMesh(m); gl.drawArrays(gl.TRIANGLES, 0, m.count); return; }
   mat = mat || {}; const c = color || mat.color || [1, 1, 1, 1];
+  if (OL.w > 0 && !mat.noOL && mat.alpha === undefined && mat.mode === undefined && mat.vc !== true && !OL.skip) {
+    gl.cullFace(gl.FRONT);
+    u1('uMode', 8); u1('uOutW', OL.w); gl.uniform4f(U.uColor, OL.c[0], OL.c[1], OL.c[2], 1); UC.uColor = null; u1('uUseVC', 0);
+    normalMat(cur, _nm); gl.uniformMatrix4fv(U.uModel, false, cur); gl.uniformMatrix3fv(U.uNM, false, _nm);
+    bindMesh(m); gl.drawArrays(gl.TRIANGLES, 0, m.count);
+    gl.cullFace(gl.BACK);
+  }
   gl.uniform4f(U.uColor, c[0], c[1], c[2], c.length > 3 ? c[3] : 1); UC.uColor = null;
   u1('uUseVC', mat.vc === true ? 1 : 0); u1('uMode', mat.mode || 0); u1('uRecv', mat.recv === undefined ? 0 : mat.recv);
   u1('uSpec', mat.spec === undefined ? 0.25 : mat.spec); u1('uShine', mat.shine || 30);
@@ -1418,7 +1550,7 @@ return {
   M: { mNew, mMul, mInv, mIdent },
   push, pop, ident, tr, sc, rx, ry, rz, get cur() { return cur; },
   G: { newG, tri, lathe, sphereG, cylG, coneG, capsuleG, discG, boxG, quadG, torusG, icoG, flatten, warpG }, Batch,
-  fitWorld, lookFrom, upload, meshFromBatch, meshFromG, freeMesh, texFromCanvas, setCamera, project, unproject, beginShadow, endShadow, beginMain, drawStatic, draw, setMat,
+  fitWorld, lookFrom, upload, meshFromBatch, meshFromG, freeMesh, texFromCanvas, setCamera, project, unproject, beginShadow, endShadow, beginMain, ppEnd, OL, drawStatic, draw, setMat,
   setCull, setBlend, setDepthWrite, polyOffset, resize, setTint, get gl() { return gl; }, get canvas() { return cv; }, get hasDeriv() { return hasDeriv; }, get pass() { return curPass; }
 };
 })();
@@ -1444,6 +1576,7 @@ function applyBiome(key) {
   const b = BIO[key] || BIO.pradera, S = H.S;
   S.clear = b.clear.slice(); S.fog = b.fog.slice(); S.fogN = b.fogN; S.fogF = b.fogF; S.sunCol = b.sun.slice(); S.sky = b.sky.slice(); S.gnd = b.gnd.slice(); S.sunDir = b.dir.slice();
   S.biomeA = b.tintA.slice(); S.wind = b.wind; S.tint = [1, 1, 1];
+  { const pp = { nieve: [0.1, 0.97, 1.04, 0.12, [0.97, 0.99, 1.03]], desierto: [0.3, 0.8, 1.1, 0.28, [1.04, 1.0, 0.94]], lava: [0.7, 0.5, 1.2, 0.35, [1.04, 0.98, 0.95]] }[key] || [0.42, 0.74, 1.14, 0.3, [1.02, 1.0, 0.97]]; S.bloom = pp[0]; S.bloomThr = pp[1]; S.sat = pp[2]; S.con = pp[3]; S.grade = pp[4]; }
   return b;
 }
 const ROCKC = { pradera: [0.52, 0.52, 0.48], nieve: [0.55, 0.60, 0.68], desierto: [0.74, 0.50, 0.28], lava: [0.11, 0.09, 0.10], estadio: [0.52, 0.52, 0.5] };
@@ -1763,7 +1896,7 @@ const P = () => H.P, { hexRGB, mix3, shade3 } = H.V;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const MET = { spec: 0.9, shine: 70 }, MAT = { spec: 0.22, shine: 28 }, GLOW = { spec: 0.1, emis: [0.55, 0.55, 0.55] };
 let rimCol = null;
-function part(prim, x, y, z, sx, sy, sz, col, mat) { H.push(); H.tr(x, y, z); H.sc(sx, sy, sz); H.draw(P()[prim], col, mat); H.pop(); }
+function part(prim, x, y, z, sx, sy, sz, col, mat) { H.push(); H.tr(x, y, z); H.sc(sx, sy, sz); H.OL.skip = prim === 'box' || Math.max(sx, sy, sz) < 3.4; H.draw(P()[prim], col, mat); H.OL.skip = false; H.pop(); }
 function zcyl(x, y, z0, len, rad, col, mat) { H.push(); H.tr(x, y, z0); H.rx(Math.PI / 2); H.sc(rad, len, rad); H.draw(P().cyl, col, mat); H.pop(); }
 function zcone(x, y, z0, len, rad, col, mat) { H.push(); H.tr(x, y, z0); H.rx(Math.PI / 2); H.sc(rad, len, rad); H.draw(P().cone, col, mat); H.pop(); }
 function blk(x, y, z, sx, sy, sz, col, mat) { part('box', x, y, z, sx, sy, sz, col, mat); }
@@ -1852,6 +1985,10 @@ function accessory(acc) {
 // ---------- personaje completo ----------
 // e: { x, y, r, yaw, moving, ph, t, attack (0..1 progreso, -1 sin ataque), traits, eq, model, wcolor, flash, spinning, rim, alpha }
 function draw(e) {
+  H.OL.w = (H.pass === 0 && H.S.outline !== false && e.outline !== false && !(e.alpha < 1)) ? 1.25 * (e.r / 20) : 0;
+  try { drawInner(e); } finally { H.OL.w = 0; H.OL.skip = false; }
+}
+function drawInner(e) {
   const t = e.traits || {}, outfit = hexRGB(t.outfit || '#8b3a2f'), skin = hexRGB(t.skin || '#f0b98a'), hc = hexRGB(t.hairColor || '#5a3a22');
   const s = e.r / 20, ph = e.ph || 0, mv = e.moving ? 1 : 0, now = e.t || 0, dual = !!DUAL[e.model];
   const pants = shade3(mix3(outfit, [0.16, 0.17, 0.24], 0.7), 0), skinD = shade3(skin, -0.12), outL = shade3(outfit, 0.2), outD = shade3(outfit, -0.3);
@@ -6438,6 +6575,7 @@ function fxUpdate(dt) {
     const p = fx[i]; p.life -= dt;
     if (p.life <= 0) { fx.splice(i, 1); continue; }
     p.x += p.vx * dt; p.y += p.vy * dt;
+    if (GL3D.on && p.kind !== 'ring') { if (p.z === undefined) { p.z = p.under ? 3 : 14 + Math.random() * 6; p.vz = p.kind === 'puff' ? 12 + Math.random() * 14 : (p.under ? Math.random() * 30 : 20 + Math.random() * 110); } if (p.kind !== 'puff' && p.kind !== 'flash') p.vz -= 300 * dt; p.z += p.vz * dt; if (p.z < 1.5) { p.z = 1.5; p.vz *= -0.38; if (p.kind === 'spark' || p.kind === 'dot') { p.vx *= 0.6; p.vy *= 0.6; } } }
     const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d;
     p.size = Math.max(0.2, p.size + p.grow * dt); p.rot += p.vr * dt;
   }
@@ -6450,6 +6588,7 @@ function fxUpdate(dt) {
 function drawFx(under) {
   for (const p of fx) {
     if (!!p.under !== under) continue;
+    if (GL3D.on && (p.kind === 'dot' || p.kind === 'spark' || p.kind === 'puff' || p.kind === 'flash')) continue;
     const t = p.life / p.max;
     ctx.save();
     if (OV.on) OV.ga(p.x, p.y, under ? 0.5 : 13);
@@ -7617,6 +7756,24 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
       H3.pop();
     });
   }
+
+  // ----- partículas 3D (sustituyen a los puntos/chispas/humo 2D) -----
+  function parseCol(c) { if (typeof c === 'string' && c[0] === '#') return H3.V.hexRGB(c); const m = /rgba?\(([\d.]+)[ ,]+([\d.]+)[ ,]+([\d.]+)/.exec(c || ''); return m ? [m[1] / 255, m[2] / 255, m[3] / 255] : [1, 1, 1]; }
+  function drawFx3(t) {
+    if (typeof fx === 'undefined') return;
+    H3.setDepthWrite(false);
+    for (let i = 0; i < fx.length; i++) {
+      const p = fx[i], k = p.life / p.max; if (p.kind !== 'dot' && p.kind !== 'spark' && p.kind !== 'puff' && p.kind !== 'flash') continue;
+      const c = p._c || (p._c = parseCol(p.color)), z = p.z === undefined ? 14 : p.z, sz = p.size;
+      H3.push(); H3.ident(); H3.tr(p.x, z, p.y);
+      if (p.kind === 'puff') { H3.sc(sz * 0.9, sz * 0.7, sz * 0.9); H3.draw(H3.P.sphere, [c[0], c[1], c[2], Math.min(1, k) * 0.5], { mode: 7, vc: false }); }
+      else if (p.kind === 'flash') { const s2 = sz * (0.5 + 0.9 * (1 - k)); H3.setBlend(1); H3.sc(s2 * 0.8); H3.draw(H3.P.sphere, [c[0], c[1], c[2], Math.min(1, k) * 0.7], { mode: 7, vc: false }); H3.setBlend(0); }
+      else if (p.kind === 'spark') { const a = Math.atan2(p.vy || 0, p.vx || 1); H3.ry(Math.PI / 2 - a); H3.sc(sz * 0.4, sz * 0.4, 4 + Math.hypot(p.vx || 0, p.vy || 0) * 0.05); H3.draw(H3.P.box, [Math.min(1, c[0] + 0.3), Math.min(1, c[1] + 0.3), Math.min(1, c[2] + 0.3), Math.min(1, k * 1.5)], { mode: 7, vc: false }); }
+      else { H3.sc(sz * 0.8); H3.draw(H3.P.sphere, [c[0], c[1], c[2], Math.min(1, k * 1.6)], { mode: 7, vc: false }); }
+      H3.pop();
+    }
+    H3.setDepthWrite(true);
+  }
   function drawCosmetics3D(t) {
     const eq = getEq();
     if (player.alive && eq.aura) FX3.aura(player.x, player.y, player.r * 1.28, eq.aura, t);
@@ -7645,7 +7802,7 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
   function drawEntities(now, dt, shadowPass) {
     const list = [player, ...bots];
     for (const e of list) { if (!e.alive) continue; const pr = entParams(e, now, dt); if (!shadowPass || true) H3.Char.draw(pr); }
-    if (!shadowPass) { try { drawPowerups3D(now); drawProjectiles3D(now); drawZones3D(now); drawCosmetics3D(now); } catch (e) { if (!GL3D._we) { GL3D._we = 1; console.warn('3D extras', e); } } }
+    if (!shadowPass) { try { drawPowerups3D(now); drawProjectiles3D(now); drawZones3D(now); drawCosmetics3D(now); drawFx3(now); } catch (e) { if (!GL3D._we) { GL3D._we = 1; console.warn('3D extras', e); } } }
     if (gameMode === 'ball') { const b = ball; H3.push(); H3.ident(); H3.tr(b.x, b.r, b.y); H3.ry(b.spin || 0); H3.sc(b.r); H3.draw(GL3D.ballMesh, [1, 1, 1], { vc: true, spec: 0.5, shine: 40, wrap: 0.3 }); H3.pop(); }
   }
   function fadeTrees(dt) {
@@ -7655,6 +7812,12 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
       for (const e of ents) { if (e.y > t.o.y + 2) continue; if (e.y < t.o.y - 260) continue; const ep = H3.project(e.x, e.r * 1.9, e.y, 900, 600, q1); if (Math.hypot(ep.x - cp.x, ep.y - cp.y) < rad) { hide = true; break; } }
       const target = hide ? 0.32 : 1; t.alpha += (target - t.alpha) * Math.min(1, dt * 9);
     });
+  }
+
+  function drawSky(t) {
+    H3.setDepthWrite(false); H3.setCull(false);
+    H3.push(); H3.ident(); H3.tr(H3.cam.eye[0], H3.cam.eye[1], H3.cam.eye[2]); H3.sc(3500); H3.draw(H3.P.sphere, [1, 1, 1, 1], { mode: 9, vc: false, noOL: true }); H3.pop();
+    H3.setCull(true); H3.setDepthWrite(true);
   }
   // ----- cuadro completo -----
   GL3D.frame = function (now, dt) {
@@ -7678,9 +7841,12 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
     fadeTrees(dt);
     const shadows = !(GL3D.lowDev && gfxLow);
     if (shadows && H3.beginShadow(cx, cz, 760)) { H3.World.drawWorld(G3.world, tSec, true); drawEntities(tSec, dt, true); H3.endShadow(); }
+    { const Q = !(GL3D.degraded || mode3d() === 'low'); H3.S.post = Q; H3.S.outline = Q; }
     H3.beginMain(900, 600, tSec, { shadows });
+    drawSky(tSec);
     H3.World.drawWorld(G3.world, tSec, false);
     drawEntities(tSec, dt, false);
+    H3.ppEnd();
     return true;
   };
   // luces y brillos en la capa 2D (antorchas y lava)
@@ -7859,11 +8025,15 @@ function drawModeExtras3D() {
     H3.setCamera([450 + 110 + orb, portrait ? 130 : 120, 330 + D * 0.95], [450, portrait ? 14 : -6, 330], fov, asp);
     H3.beginShadow(450, 330, 330);
     H3.drawStatic(MENU.dais); H3.Char.draw(heroParams(t)); H3.World.drawWorld(MENU.world, t, true); H3.endShadow();
+    H3.S.post = !GL3D.degraded && mode3d() !== 'low'; H3.S.outline = H3.S.post;
+    H3.S.bloom = 0.5; H3.S.bloomThr = 0.62; H3.S.sat = 1.2; H3.S.con = 0.35; H3.S.grade = [1.04, 1.0, 0.95];
     H3.beginMain(w, h, t % 3600, { shadows: true });
+    drawSky(t);
     H3.World.drawWorld(MENU.world, t, false);
     H3.drawStatic(MENU.dais, { vc: true, spec: 0.1 }); H3.drawStatic(MENU.ring, { mode: 7, vc: true });
     H3.Char.draw(heroParams(t));
     MENU.flies.forEach(f => { const x = f.x + Math.sin(t * f.s + f.p) * 18, y = f.y + Math.sin(t * f.s * 1.3 + f.p * 2) * 6 + ((t * 5 * f.s) % 60), z = f.z + Math.cos(t * f.s * 0.8 + f.p) * 16; H3.push(); H3.ident(); H3.tr(x, y, z); H3.sc(f.r); H3.draw(MENU.sphere, [1, 0.8, 0.35], { mode: 7, vc: false, alpha: 0.5 + 0.5 * Math.sin(t * 3 + f.p) }); H3.pop(); });
+    H3.ppEnd();
   };
   MENU.loop = function (now) { if (!MENU.on) return; if (document.body.dataset.screen !== 'welcomeBack') { MENU.hide(); return; } try { MENU.frame(now); } catch (e) { console.warn('menu 3D', e); MENU.hide(); return; } MENU.raf = requestAnimationFrame(MENU.loop); };
   MENU.show = function () {
