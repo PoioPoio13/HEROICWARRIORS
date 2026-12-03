@@ -666,6 +666,17 @@
   @keyframes msgPop { from { transform: translate(-50%, -50%) scale(0.45); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
   #muteBtn, #helpBtn { backdrop-filter: blur(4px); box-shadow: 0 2px 8px rgba(0,0,0,0.4); }
   #gameContainer { box-shadow: 0 10px 40px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.06), 0 0 60px rgba(255,140,40,0.08); }
+  /* ===== botones táctiles de cristal ===== */
+  #touchFireBtn { background: radial-gradient(circle at 34% 26%, rgba(255,255,255,0.85) 0, rgba(140,235,255,0.55) 14%, #35b6e6 48%, #0f6ea8 100%); border: 3px solid rgba(255,255,255,0.55); box-shadow: 0 6px 18px -2px rgba(79,216,240,0.75), inset 0 -8px 14px rgba(0,40,80,0.45), inset 0 6px 10px rgba(255,255,255,0.35); opacity: 0.95; }
+  #touchFireBtn::before { border-color: rgba(255,255,255,0.8); background: rgba(255,255,255,0.18); box-shadow: 0 0 10px rgba(255,255,255,0.6); }
+  #touchSuperBtn { background: linear-gradient(160deg, rgba(255,255,255,0.28), rgba(40,44,60,0.7) 55%); border: 3px solid rgba(255,255,255,0.35); backdrop-filter: blur(6px); box-shadow: 0 5px 14px rgba(0,0,0,0.45), inset 0 3px 8px rgba(255,255,255,0.3), inset 0 -6px 10px rgba(0,0,0,0.35); text-shadow: 0 2px 4px rgba(0,0,0,0.6); }
+  #touchSuperBtn.ready { background: linear-gradient(160deg, #fff3b0 0, #ffd54f 30%, #ff8f00 100%); box-shadow: 0 5px 22px -1px rgba(255,170,0,0.95), inset 0 4px 8px rgba(255,255,255,0.7), inset 0 -6px 10px rgba(160,70,0,0.4); }
+  /* ===== rayos de luz suaves sobre la partida ===== */
+  #gameContainer { position: relative; }
+  #gameContainer::after { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 4; border-radius: inherit; mix-blend-mode: screen; opacity: 0.55;
+    background: linear-gradient(112deg, transparent 8%, rgba(255,236,190,0.10) 14%, transparent 22%, transparent 34%, rgba(255,236,190,0.08) 41%, transparent 49%, transparent 60%, rgba(255,236,190,0.07) 66%, transparent 74%);
+    animation: shafts 11s ease-in-out infinite alternate; }
+  @keyframes shafts { from { transform: translateX(-2.5%); opacity: 0.4; } to { transform: translateX(2.5%); opacity: 0.65; } }
 </style>
 </head>
 <body>
@@ -1982,6 +1993,19 @@ function accessory(acc) {
   }
 }
 
+
+// ---------- brillo cosmetico del arma (aureola aditiva + chispas) ----------
+const GLOWC = { dorado: [1, 0.8, 0.25], fuego: [1, 0.45, 0.1], hielo: [0.4, 0.85, 1], veneno: [0.45, 1, 0.2], sombra: [0.6, 0.25, 0.95], rosa: [1, 0.45, 0.8] };
+function glowFx(kind, now) {
+  let c = GLOWC[kind]; if (kind === 'arcoiris') { const h = (now * 0.6) % 1, k = h * 6, i = Math.floor(k), f = k - i, q = [[1, f, 0], [1 - f, 1, 0], [0, 1, f], [0, 1 - f, 1], [f, 0, 1], [1, 0, 1 - f]][i % 6]; c = q; }
+  if (!c || H.pass === 1) return; const pu = 0.8 + 0.2 * Math.sin(now * 6);
+  H.OL.skip = true; H.setDepthWrite(false);
+  [[5, 8, 0.26], [12, 7, 0.22], [19, 5.5, 0.18]].forEach(q => { H.push(); H.tr(0, 0, q[0]); H.sc(q[1] * pu); H.draw(P().sphere, [c[0], c[1], c[2], q[2]], { mode: 7, vc: false }); H.pop(); });
+  H.setDepthWrite(true);
+  for (let i = 0; i < 5; i++) { const a = now * 3 + i * 1.26, z = 2 + ((now * 0.9 + i * 0.2) % 1) * 22; ball(Math.cos(a) * 4.2, Math.sin(a) * 4.2, z, 0.8, [1, 1, 1], { emis: [c[0] + 0.3, c[1] + 0.3, c[2] + 0.3], spec: 0 }); }
+  H.OL.skip = false;
+}
+
 // ---------- personaje completo ----------
 // e: { x, y, r, yaw, moving, ph, t, attack (0..1 progreso, -1 sin ataque), traits, eq, model, wcolor, flash, spinning, rim, alpha }
 function draw(e) {
@@ -1996,6 +2020,9 @@ function drawInner(e) {
   const fl = e.flash || 0, rim = e.rim || [0, 0, 0], SH = H.pass === 1;
   const B = (extra) => Object.assign({ flash: fl, rim, spec: 0.25, shine: 26, wrap: 0.45 }, extra || {});
   H.push(); H.tr(e.x, e.lift || 0, e.y); H.ry(Math.PI / 2 - e.yaw); H.sc(s);
+  if (e.fall) { H.rx(-e.fall * 1.45); H.tr(0, -e.fall * 3, 0); }
+  if (e.roll) H.rz(e.roll);
+  if (e.stretch && e.stretch !== 1) { const st = e.stretch, w = 1 / Math.sqrt(st); H.sc(w, st, w); }
   if (e.hitSq) H.sc(1 + e.hitSq * 0.12, 1 - e.hitSq * 0.12, 1 + e.hitSq * 0.12);
   // piernas
   [-1, 1].forEach(sd => {
@@ -2004,7 +2031,7 @@ function drawInner(e) {
     part('sphere', 0, -14.8, 1.6, 4.7, 3.7, 6.6, [0.3, 0.2, 0.13], B({ spec: 0.4 }));
     H.pop();
   });
-  H.push(); H.tr(0, bob, 0); if (mv) H.rx(0.1);
+  H.push(); H.tr(0, bob, 0); H.rx(mv * 0.1 + (e.lean || 0));
   // cuerpo
   part('sphere', 0, 27.5, 0, 9.4, 10.8, 7.6, outfit, B({ spec: 0.15 }));
   part('sphere', 0, 31.5, 1.2, 7.6, 5.2, 5.6, outL, B({ spec: 0.15 }));
@@ -2021,7 +2048,7 @@ function drawInner(e) {
     const len = isWeapon ? 11.5 + sweep.ext : 11.5;
     ball(0, 0, 0, 4.2, armCol, B({ spec: 0.15 })); H.push(); H.tr(0, -len, 0); H.sc(3.3, len, 3.3); H.draw(P().cyl, armCol, B({ spec: 0.15 })); H.pop();
     H.tr(0, -len - 1.2, 0); ball(0, 0, 0, 3.7, skin, B({ spec: 0.2 }));
-    if (isWeapon) { H.rx(Math.PI / 2 - 0.0); if (side > 0) H.sc(1, -1, 1); /* arma */ weapon(e.model || 'sword', e.wcolor, t, side, now); }
+    if (isWeapon) { H.rx(Math.PI / 2 - 0.0); if (side > 0) H.sc(1, -1, 1); /* arma */ weapon(e.model || 'sword', e.wcolor, t, side, now); if (e.wglow) glowFx(e.wglow, now); }
     H.pop();
   };
   const atk = e.attack >= 0 && e.attack !== undefined ? e.attack : -1;
@@ -2238,6 +2265,15 @@ const SHOP_ITEMS = {
     { id: 'shot_toxico', label: 'Disparos tóxicos', value: 'toxico', price: 450, icon: '🟢' },
     { id: 'shot_rojo', label: 'Disparos rojos', value: 'rojo', price: 400, icon: '🔴' },
     { id: 'shot_arcoiris', label: 'Disparos arcoíris', value: 'arcoiris', price: 700, icon: '🌈' }
+  ],
+  glow: [
+    { id: 'glow_dorado', label: 'Arma dorada', value: 'dorado', price: 500, icon: '🟡' },
+    { id: 'glow_fuego', label: 'Arma en llamas', value: 'fuego', price: 650, icon: '🔥' },
+    { id: 'glow_hielo', label: 'Arma helada', value: 'hielo', price: 650, icon: '🧊' },
+    { id: 'glow_veneno', label: 'Arma venenosa', value: 'veneno', price: 600, icon: '☣️' },
+    { id: 'glow_sombra', label: 'Arma sombría', value: 'sombra', price: 700, icon: '🌑' },
+    { id: 'glow_rosa', label: 'Arma rosa', value: 'rosa', price: 450, icon: '💗' },
+    { id: 'glow_arcoiris', label: 'Arma arcoíris', value: 'arcoiris', price: 1000, icon: '🌈' }
   ]
 };
 function loadShop() {
@@ -2315,7 +2351,7 @@ document.getElementById('nameInput').addEventListener('input', e => { traits.nam
 // =====================================================================
 // TIENDA 2.0 — equipables cosméticos: accesorios, capas, auras, estelas, mascotas, disparos
 // =====================================================================
-const EQUIP_CATS = ['accessory', 'cape', 'aura', 'trail', 'pet', 'shot'];
+const EQUIP_CATS = ['accessory', 'cape', 'aura', 'trail', 'pet', 'shot', 'glow'];
 let _eqRaw = null, _eqObj = {};
 function getEq() {
   let raw = null; try { raw = localStorage.getItem(SHOP_KEY); } catch (e) {}
@@ -3810,8 +3846,8 @@ async function renderRank() {
 }
 
 // ---------- PANTALLA DE TIENDA ----------
-const SHOP_CATEGORY_LABELS = { skin: 'Tonos de piel', hair: 'Colores de pelo', outfit: 'Colores de ropa', hairstyle: 'Peinados', accessory: 'Accesorios de cabeza', cape: 'Capas', weapon: 'Aspecto del arma (cosmético)', aura: 'Auras', trail: 'Estelas al caminar', pet: 'Mascotas', shot: 'Efectos de disparo', badge: 'Insignias de nombre' };
-const SHOP_ORDER = ['skin', 'hair', 'outfit', 'hairstyle', 'accessory', 'cape', 'weapon', 'aura', 'trail', 'pet', 'shot', 'badge'];
+const SHOP_CATEGORY_LABELS = { skin: 'Tonos de piel', hair: 'Colores de pelo', outfit: 'Colores de ropa', hairstyle: 'Peinados', accessory: 'Accesorios de cabeza', cape: 'Capas', weapon: 'Aspecto del arma (cosmético)', aura: 'Auras', trail: 'Estelas al caminar', pet: 'Mascotas', shot: 'Efectos de disparo', glow: 'Brillo del arma', badge: 'Insignias de nombre' };
+const SHOP_ORDER = ['skin', 'hair', 'outfit', 'hairstyle', 'accessory', 'cape', 'weapon', 'aura', 'trail', 'pet', 'shot', 'glow', 'badge'];
 let shopTry = {};
 
 function shopPreviewTraits() {
@@ -5070,12 +5106,14 @@ function drawJoystick(j, color) {
   const mag = Math.hypot(dx, dy);
   if (mag > JOY_RADIUS) { dx = (dx / mag) * JOY_RADIUS; dy = (dy / mag) * JOY_RADIUS; }
   ctx.save();
-  ctx.globalAlpha = 0.35;
-  ctx.strokeStyle = color; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(j.baseX, j.baseY, JOY_RADIUS, 0, Math.PI * 2); ctx.stroke();
-  ctx.globalAlpha = 0.55;
-  ctx.fillStyle = color;
-  ctx.beginPath(); ctx.arc(j.baseX + dx, j.baseY + dy, 18, 0, Math.PI * 2); ctx.fill();
+  { const bg = ctx.createRadialGradient(j.baseX, j.baseY, JOY_RADIUS * 0.2, j.baseX, j.baseY, JOY_RADIUS);
+  bg.addColorStop(0, 'rgba(255,255,255,0.05)'); bg.addColorStop(1, 'rgba(255,255,255,0.22)');
+  ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(j.baseX, j.baseY, JOY_RADIUS, 0, Math.PI * 2); ctx.fill();
+  ctx.globalAlpha = 0.6; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(j.baseX, j.baseY, JOY_RADIUS, 0, Math.PI * 2); ctx.stroke();
+  const kx = j.baseX + dx, ky = j.baseY + dy, kg = ctx.createRadialGradient(kx - 6, ky - 7, 2, kx, ky, 24);
+  kg.addColorStop(0, 'rgba(255,255,255,0.95)'); kg.addColorStop(0.5, 'rgba(190,225,255,0.7)'); kg.addColorStop(1, 'rgba(90,150,220,0.55)');
+  ctx.globalAlpha = 0.9; ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 10; ctx.fillStyle = kg;
+  ctx.beginPath(); ctx.arc(kx, ky, 22, 0, Math.PI * 2); ctx.fill(); }
   ctx.restore();
 }
 
@@ -7709,6 +7747,38 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
     return H3.V.hexRGB(CAPEC[kind] || '#b3202f');
   }
   const ALLY = [0.05, 0.14, 0.24], FOE = [0.26, 0.05, 0.04], TA = [0.04, 0.12, 0.3], TB = [0.3, 0.05, 0.05];
+  const DEATH_T = 0.7;
+  // animacion procedural: inclinacion al correr, estirar/aplastar, golpe, aparicion y muerte
+  function animState(e, now, dt, atk, melee) {
+    let A = e._an; if (!A) A = e._an = { t: -1, px: e.x, py: e.y, sp: 0, lean: 0, roll: 0, yaw0: e._yaw || 0, hitT: -9, pf: 0 };
+    if (A.t !== now) {
+      const d = Math.max(0.001, Math.min(0.1, dt || 0.016));
+      const sp = Math.hypot(e.x - A.px, e.y - A.py) / d; A.px = e.x; A.py = e.y; A.sp += (Math.min(sp, 500) - A.sp) * Math.min(1, d * 10);
+      let dy = e._yaw - A.yaw0; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); A.yaw0 = e._yaw;
+      A.roll += (Math.max(-0.2, Math.min(0.2, -dy / d * 0.02)) - A.roll) * Math.min(1, d * 8);
+      const hf = e.hitFlash || 0; if (hf > A.pf + 0.02) A.hitT = now; A.pf = hf;
+      A.t = now;
+    }
+    if (e.alive) { if (!e._wa) { e._wa = true; e._spawnT = now; } e._dd = null; }
+    else if (e._wa) { e._wa = false; e._dd = { t: now }; }
+    const o = { lean: 0, roll: A.roll, st: 1, sc: 1, fall: 0, hit: 0, dead: false, k: 0 };
+    if (!e.alive) {
+      o.dead = true; const k = e._dd ? Math.min(1, (now - e._dd.t) / DEATH_T) : 1; o.k = k;
+      o.fall = Math.min(1, k * 2.2); o.sc = k < 0.65 ? 1 : Math.max(0.01, 1 - (k - 0.65) / 0.35); o.roll = 0; o.st = 1 - 0.1 * Math.sin(Math.min(1, k * 3) * Math.PI);
+      return o;
+    }
+    const mv = e.moving ? 1 : 0, spN = Math.min(1, A.sp / 260);
+    o.lean = spN * 0.2 * mv;
+    // ataque: preparacion hacia atras y lanzada hacia delante
+    if (atk >= 0) { const s = Math.sin(atk * Math.PI); o.lean += melee ? (atk < 0.25 ? -0.2 * (atk / 0.25) : 0.28 * s) : -0.14 * s; o.st *= 1 + 0.06 * s; }
+    // golpe recibido: aplastar + empujon hacia atras
+    const ht = now - A.hitT; if (ht >= 0 && ht < 0.3) { const q = 1 - ht / 0.3; o.hit = q * Math.cos(ht * 40) * 0.9; o.lean -= 0.3 * q; o.st *= 1 - 0.08 * q; }
+    // respiracion y pasos
+    o.st *= mv ? 1 + 0.03 * Math.sin((e.walkPhase || 0) * 2) : 1 + 0.012 * Math.sin(now * 2.2);
+    // aparicion con rebote
+    const sa = e._spawnT !== undefined ? now - e._spawnT : 9; if (sa < 0.5) { const q = sa / 0.5; o.sc *= Math.min(1, q * 3.2) ; o.st *= 1 + 0.35 * Math.exp(-q * 5) * Math.cos(q * 18) * (1 - q); }
+    return o;
+  }
   function entParams(e, now, dt) {
     const isP = e === player, spin = !!(e.superActive && e.spinAngle && (isP ? e.superEngine === 'giro' : true));
     const aim = spin ? e.spinAngle : (e.angle || 0);
@@ -7718,7 +7788,8 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
     const eq = isP ? getEq() : {};
     const atk = e.attackAnim > 0 ? (0.28 - e.attackAnim) / 0.28 : -1;
     const team = gameMode === 'ball' ? (typeof teamOf === 'function' ? teamOf(e) : e.team) : null;
-    return { x: e.x, y: e.y, r: e.r * 1.28, yaw: e._yaw, moving: !!e.moving, ph: e.walkPhase || 0, t: now, attack: atk, melee: w.engine === 'melee', traits: e.traits, eq, capeCol: eq.cape ? capeRGB(eq.cape, now) : null, model: w.model || 'sword', wcolor: w.color, flash: e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.12) * 0.6 : 0, spinning: spin, rim: team ? (team === 'A' ? TA : TB) : (isP ? ALLY : FOE), lift: 0 };
+    const an = animState(e, now, dt, atk, w.engine === 'melee');
+    return { x: e.x, y: e.y, r: e.r * 1.28 * an.sc, yaw: e._yaw, lean: an.lean, roll: an.roll, stretch: an.st, fall: an.fall, hitSq: an.hit, moving: !!e.moving && !an.dead, ph: e.walkPhase || 0, t: now, attack: atk, melee: w.engine === 'melee', traits: e.traits, eq, capeCol: eq.cape ? capeRGB(eq.cape, now) : null, model: w.model || 'sword', wcolor: w.color, flash: an.dead ? Math.max(0, 0.6 - an.k * 1.2) : (e.hitFlash > 0 ? Math.min(1, e.hitFlash / 0.12) * 0.6 : 0), spinning: spin, rim: team ? (team === 'A' ? TA : TB) : (isP ? ALLY : FOE), lift: 0, wglow: eq.glow };
   }
 
   // ----- objetos 3D del juego: orbes, proyectiles, tormenta, zona -----
@@ -7801,7 +7872,7 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
   }
   function drawEntities(now, dt, shadowPass) {
     const list = [player, ...bots];
-    for (const e of list) { if (!e.alive) continue; const pr = entParams(e, now, dt); if (!shadowPass || true) H3.Char.draw(pr); }
+    for (const e of list) { if (!e.alive) { if (!(e._wa || (e._dd && now - e._dd.t < DEATH_T))) continue; if (e._wa === false && !(e._dd && now - e._dd.t < DEATH_T)) continue; } const pr = entParams(e, now, dt); if (!shadowPass || true) H3.Char.draw(pr); }
     if (!shadowPass) { try { drawPowerups3D(now); drawProjectiles3D(now); drawZones3D(now); drawCosmetics3D(now); drawFx3(now); } catch (e) { if (!GL3D._we) { GL3D._we = 1; console.warn('3D extras', e); } } }
     if (gameMode === 'ball') { const b = ball; H3.push(); H3.ident(); H3.tr(b.x, b.r, b.y); H3.ry(b.spin || 0); H3.sc(b.r); H3.draw(GL3D.ballMesh, [1, 1, 1], { vc: true, spec: 0.5, shine: 40, wrap: 0.3 }); H3.pop(); }
   }
@@ -8014,7 +8085,7 @@ function drawModeExtras3D() {
     const eq = getEq(), w = tr.weapon || 'hacha';
     const capeCol = eq.cape ? (function () { const CAPEC = { roja: '#b3202f', azul: '#1f4fa8', negra: '#1a1a22', verde: '#2e7d46', dorada: '#c9a227', purpura: '#6b2fa0' }; return H3.V.hexRGB(CAPEC[eq.cape] || (eq.cape === 'galaxia' ? '#3a1f7a' : '#b3202f')); })() : null;
     const sw = Math.sin(t * 0.6);
-    return { x: 450, y: 330, lift: 6.5, r: 27, yaw: Math.PI / 2 - 0.75 + sw * 0.28, moving: false, ph: 0, t, attack: -1, melee: false, traits: tr, eq, capeCol, model: WMAP[w] || 'sword', wcolor: WCOL[w] || '#c9c9d4', flash: 0, rim: [0.22, 0.12, 0.05], spinning: false };
+    return { x: 450, y: 330, lift: 6.5, r: 27, yaw: Math.PI / 2 - 0.75 + sw * 0.28, moving: false, ph: 0, t, attack: -1, melee: false, traits: tr, eq, capeCol, model: WMAP[w] || 'sword', wcolor: WCOL[w] || '#c9c9d4', flash: 0, rim: [0.22, 0.12, 0.05], spinning: false, wglow: eq.glow };
   }
   MENU.frame = function (now) {
     const cv = GL3D.canvas, st = document.getElementById('menuStage'); if (!cv || !st) return;
@@ -8088,7 +8159,7 @@ function drawModeExtras3D() {
       H3.push(); H3.ident(); H3.tr(450, -4, 330); H3.sc(r * 1.55, 4, r * 1.55); H3.draw(H3.P.cyl, [0.2, 0.18, 0.24, 1], { vc: false, spec: 0.5, shine: 40, rim: [0.2, 0.15, 0.1] }); H3.pop();
       H3.push(); H3.ident(); H3.tr(450, -0.2, 330); H3.sc(r * 1.58, 0.6, r * 1.58); H3.draw(H3.P.cyl, [1, 0.62, 0.22, 1], { mode: 7, vc: false }); H3.pop();
       H3.push(); H3.ident(); H3.tr(450, -0.1, 330); H3.sc(r * 1.36, 0.8, r * 1.36); H3.draw(H3.P.cyl, [0.2, 0.18, 0.24, 1], { vc: false, spec: 0.5, shine: 40 }); H3.pop();
-      H3.Char.draw({ x: 450, y: 330, lift: lift, r: r, yaw: spin + 0.35, moving: false, ph: 0, t: now, attack: -1, melee: false, traits: t, eq, capeCol: cap, model: WMAP[wk] || 'sword', wcolor: WCOL[wk] || '#c9c9d4', flash: 0, rim: [0.1, 0.1, 0.14], spinning: false });
+      H3.Char.draw({ x: 450, y: 330, lift: lift, r: r, yaw: spin + 0.35, moving: false, ph: 0, t: now, attack: -1, melee: false, traits: t, eq, capeCol: cap, model: WMAP[wk] || 'sword', wcolor: WCOL[wk] || '#c9c9d4', flash: 0, rim: [0.1, 0.1, 0.14], spinning: false, wglow: eq.glow });
       if (eq.aura) FX3.aura(450, 330, r, eq.aura, now, 2.2);
       if (eq.trail && TRAIL_DEF[eq.trail]) { const d = TRAIL_DEF[eq.trail], L = []; for (let i = 0; i < 9; i++) { const k = (now * 0.9 + i / 9) % 1; L.push({ x: 450 - 14 - k * 50, y: 330 + Math.sin(i * 3 + now * 3) * 5, kind: eq.trail, life: (1 - k) * d.life, max: d.life, col: d.cols[0] === 'rainbow' ? null : d.cols[i % d.cols.length], hue: now * 90 + i * 40, rot: i * 1.7 }); } FX3.trails(L, now); }
       if (eq.pet) FX3.pet(eq.pet, 450 + r * 1.55, 330 + r * 0.5, Math.PI / 2 - 0.5, now, 0);
