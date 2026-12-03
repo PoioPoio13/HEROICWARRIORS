@@ -677,6 +677,18 @@
     background: linear-gradient(112deg, transparent 8%, rgba(255,236,190,0.10) 14%, transparent 22%, transparent 34%, rgba(255,236,190,0.08) 41%, transparent 49%, transparent 60%, rgba(255,236,190,0.07) 66%, transparent 74%);
     animation: shafts 11s ease-in-out infinite alternate; }
   @keyframes shafts { from { transform: translateX(-2.5%); opacity: 0.4; } to { transform: translateX(2.5%); opacity: 0.65; } }
+
+  /* ===== fijar objetivo + concentración ===== */
+  #touchLockBtn, #touchFocusBtn { position: absolute; z-index: 20; width: 50px; height: 50px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.4); color: #fff; font-size: 22px; padding: 0; cursor: pointer; touch-action: manipulation; display: flex; align-items: center; justify-content: center; zoom: var(--ts, 1); backdrop-filter: blur(4px); box-shadow: 0 4px 12px rgba(0,0,0,0.45), inset 0 3px 6px rgba(255,255,255,0.3); }
+  #touchLockBtn { right: 112px; bottom: calc(98px + env(safe-area-inset-bottom)); background: linear-gradient(160deg, rgba(255,255,255,0.28), rgba(40,44,60,0.7) 60%); }
+  #touchLockBtn.on { background: linear-gradient(160deg, #ff9a9a, #d62828); box-shadow: 0 0 16px rgba(255,70,70,0.9), inset 0 3px 6px rgba(255,255,255,0.5); }
+  #touchFocusBtn { right: 24px; bottom: calc(92px + env(safe-area-inset-bottom)); background: conic-gradient(#7fe3ff calc(var(--fe, 100) * 1%), rgba(20,30,50,0.8) 0); }
+  #touchFocusBtn::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: rgba(14,22,40,0.92); }
+  #touchFocusBtn span, #touchLockBtn span { position: relative; z-index: 1; }
+  #touchFocusBtn.on { box-shadow: 0 0 18px rgba(127,227,255,0.95), inset 0 3px 6px rgba(255,255,255,0.4); }
+  #touchLockBtn:active, #touchFocusBtn:active { transform: scale(0.92); }
+  #gameContainer::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3; border-radius: inherit; opacity: 0; transition: opacity 0.3s; background: radial-gradient(ellipse at center, rgba(120,200,255,0.0) 35%, rgba(30,80,170,0.42) 100%); }
+  body.focusOn #gameContainer::before { opacity: 1; }
 </style>
 </head>
 <body>
@@ -717,7 +729,9 @@
   <label class="set-row">📳 Vibración (Android) <input type="checkbox" id="setVib"></label>
   <label class="set-row">🎨 Color de tu tarjeta de equipo <input type="color" id="setCardColor"></label>
   <label class="set-row">Usar mi color (en vez del fondo de la tienda) <input type="checkbox" id="setUseCard"></label>
+  <label class="set-row">🎯 Línea de puntería <input type="checkbox" id="setAim" checked></label>
   <label class="set-row">🖼 Gráficos <select id="setGfx"><option value="3d">3D (alta calidad)</option><option value="low">3D (ligero)</option><option value="2d">2D clásico</option></select></label>
+  <div id="gfxDiag" style="font-size:12px;line-height:1.35;margin:-4px 0 8px 4px;opacity:.95"></div>
   <label class="set-row">🌐 Idioma / Language <select id="setLang"><option value="auto">Auto</option><option value="es">Español</option><option value="en">English</option></select></label>
   <label class="set-row">🏆 Aparecer en el ranking online <input type="checkbox" id="setRank"></label>
   <button id="setExport" class="set-btn">⬇ Descargar mis datos</button>
@@ -914,6 +928,7 @@
       <b>Autoapuntado activo:</b> el personaje apunta solo al rival más cercano<br>
       <b>Orbes del mapa:</b> ❤️ curan · 🛡️ escudo · ⚡ velocidad · 🔥 munición<br>
       <b>Teclado/ratón:</b> WASD mover · botón azul o clic disparar · mantén el ratón para apuntar manualmente · Espacio super<br>
+      <b>Fijar objetivo:</b> toca a un rival (o botón 🎯, o tecla T / clic derecho) · <b>Concentración 🧘 (tecla F):</b> todo va más lento y apuntas mejor, se gasta con el uso<br>
       <b>Táctil:</b> joystick izq. mover · toca el botón azul para disparar, o arrástralo para apuntar tú y soltar · botón cuadrado super
     </div>
     <div id="tutorialPanel">
@@ -928,6 +943,8 @@
     <button id="fsBtn" aria-label="Pantalla completa" title="Pantalla completa">⛶</button>
     <button id="touchFireBtn" aria-label="Disparar"></button>
     <button id="touchSuperBtn" aria-label="Super">⚡</button>
+    <button id="touchLockBtn" aria-label="Fijar objetivo"><span>🎯</span></button>
+    <button id="touchFocusBtn" aria-label="Concentración"><span>🧘</span></button>
   </div>
 </div>
 
@@ -1459,7 +1476,7 @@ function ppBegin() {
       PP.scene = ppTarget(PP.w, PP.h, true); PP.b1 = ppTarget(bw, bh, false); PP.b2 = ppTarget(bw, bh, false);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, PP.scene.fbo); PP.active = true;
-  } catch (e) { PP.ok = false; PP.active = false; gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (typeof console !== 'undefined') console.warn('postproceso desactivado', e); }
+  } catch (e) { PP.ok = false; PP.active = false; try { window.__ppErr = String((e && e.message) || e).slice(0, 120); } catch (_) { } gl.bindFramebuffer(gl.FRAMEBUFFER, null); if (typeof console !== 'undefined') console.warn('postproceso desactivado', e); }
 }
 function ppEnd() {
   if (!PP.active) return; PP.active = false;
@@ -3945,7 +3962,7 @@ function renderShop() {
 }
 
 
-function syncSettingsUI() { try { document.getElementById('setGfx').value = settings.gfx || '3d'; } catch (e) {} document.getElementById('setMusic').value = settings.music; document.getElementById('setSfx').value = settings.sfx; document.getElementById('setTouch').value = settings.touch; document.getElementById('setVib').checked = settings.vibrate; document.getElementById('setCardColor').value = settings.cardColor; document.getElementById('setUseCard').checked = settings.useCardColor; document.getElementById('setRank').checked = settings.rankOptIn; document.getElementById('setLang').value = settings.lang || 'auto';
+function syncSettingsUI() { try { document.getElementById('setAim').checked = settings.aimLine !== false; } catch (e) {} try { document.getElementById('setGfx').value = settings.gfx || '3d'; } catch (e) {} document.getElementById('setMusic').value = settings.music; document.getElementById('setSfx').value = settings.sfx; document.getElementById('setTouch').value = settings.touch; document.getElementById('setVib').checked = settings.vibrate; document.getElementById('setCardColor').value = settings.cardColor; document.getElementById('setUseCard').checked = settings.useCardColor; document.getElementById('setRank').checked = settings.rankOptIn; document.getElementById('setLang').value = settings.lang || 'auto';
   document.getElementById('setMusicV').textContent = settings.music + '%'; document.getElementById('setSfxV').textContent = settings.sfx + '%'; document.getElementById('setTouchV').textContent = settings.touch + '%'; }
 document.getElementById('settingsBtn').addEventListener('click', () => { initAudio(); playSfx('click'); syncSettingsUI(); document.getElementById('settingsModal').classList.add('open'); });
 const closeSettings = () => { document.getElementById('settingsModal').classList.remove('open'); saveSettings(); };
@@ -3953,6 +3970,7 @@ document.getElementById('setClose').addEventListener('click', closeSettings); do
 [['setMusic', 'music'], ['setSfx', 'sfx'], ['setTouch', 'touch']].forEach(([id, k]) => document.getElementById(id).addEventListener('input', e => { settings[k] = +e.target.value; applySettings(); syncSettingsUI(); if (k === 'sfx') playSfx('click'); }));
 document.getElementById('setCardColor').addEventListener('input', e => { settings.cardColor = e.target.value; settings.useCardColor = true; document.getElementById('setUseCard').checked = true; });
 document.getElementById('setUseCard').addEventListener('change', e => { settings.useCardColor = e.target.checked; });
+document.getElementById('setAim').addEventListener('change', e => { settings.aimLine = e.target.checked; saveSettings(); });
 document.getElementById('setGfx').addEventListener('change', e => { settings.gfx = e.target.value; saveSettings(); });
 document.getElementById('setLang').addEventListener('change', e => { settings.lang = e.target.value; saveSettings(); applySettings(); });
 document.getElementById('setRank').addEventListener('change', async e => { settings.rankOptIn = e.target.checked; saveSettings(); const se = getSession(); if (se) { try { if (settings.rankOptIn) await publishMyScore(); else await accountBackend.deleteScore(se.uid); } catch (er) {} } });
@@ -4997,6 +5015,10 @@ window.addEventListener('keydown', e => {
   if (e.target && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
   keys[e.key.toLowerCase()] = true;
   if (e.key === ' ') { e.preventDefault(); tryActivateSuper(); }
+  if (typeof gameActive !== 'undefined' && gameActive) {
+    if (e.key === 't' || e.key === 'T' || e.key === 'Tab') { e.preventDefault(); lockCycle(); }
+    if (e.key === 'f' || e.key === 'F') focusToggle();
+  }
 });
 window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
 canvas.addEventListener('mousemove', e => {
@@ -5006,7 +5028,11 @@ canvas.addEventListener('mousemove', e => {
   mouse.y = (e.clientY - rect.top) * scaleY;
 });
 let mouseDown = false;
-canvas.addEventListener('mousedown', e => { if (e.button === 0) mouseDown = true; });
+canvas.addEventListener('mousedown', e => {
+  if (e.button === 0) { mouseDown = true; if (gameActive && lockToggleScreen(mouse.x, mouse.y)) { /* objetivo fijado */ } }
+  else if (e.button === 2 && gameActive) { if (!lockToggleScreen(mouse.x, mouse.y)) lockCycle(); }
+});
+canvas.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('mouseup', e => {
   if (e.button === 0 && mouseDown) {
     mouseDown = false;
@@ -5078,7 +5104,7 @@ canvas.addEventListener('touchstart', e => {
   for (const t of e.changedTouches) {
     const p = canvasCoordsFromTouch(t, rect);
     if (!moveTouch) {
-      moveTouch = { id: t.identifier, baseX: p.x, baseY: p.y, curX: p.x, curY: p.y };
+      moveTouch = { id: t.identifier, baseX: p.x, baseY: p.y, curX: p.x, curY: p.y, t0: Date.now() };
     }
   }
 }, { passive: false });
@@ -5094,7 +5120,10 @@ canvas.addEventListener('touchmove', e => {
 
 function endTouch(e) {
   for (const t of e.changedTouches) {
-    if (moveTouch && t.identifier === moveTouch.id) moveTouch = null;
+    if (moveTouch && t.identifier === moveTouch.id) {
+      if (gameActive && Date.now() - moveTouch.t0 < 280 && Math.hypot(moveTouch.curX - moveTouch.baseX, moveTouch.curY - moveTouch.baseY) < 12) lockToggleScreen(moveTouch.baseX, moveTouch.baseY);
+      moveTouch = null;
+    }
   }
 }
 canvas.addEventListener('touchend', endTouch);
@@ -5145,7 +5174,7 @@ function shoot(shooter, angle, isBot) {
   if (weaponDef) {
     damage = Math.round(damage * (weaponDef.dmgMult || 1) * (buffsOf(shooter).municion > 0 ? 1.2 : 1));
     const precision = shooter.precision !== undefined ? shooter.precision : 0.8;
-    const spread = (1 - precision) * 0.35;
+    const spread = (1 - precision) * 0.35 * (shooter === player && FOCUS.on ? 0.1 : 1);
     finalAngle = angle + (Math.random() - 0.5) * spread;
     life = ((shooter.projRange || 340) * (weaponDef.rangeMult || 1)) / projSpeed;
   }
@@ -6162,7 +6191,8 @@ function update(dt) {
     } else if (mouseDown) {
       player.angle = angleTo(player, mouseWorld());
     } else {
-      const target = findNearestTarget(player);
+      if (lockTarget && (!lockTarget.alive || dist(player, lockTarget) > 760)) lockTarget = null;
+      const target = lockTarget || findNearestTarget(player);
       if (target) player.angle = angleTo(player, target);
     }
   }
@@ -6308,11 +6338,11 @@ function damageBot(bot, dmg) {
   bot.hp -= dmg;
   bot.hitFlash = 0.12;
   { const big = dmg >= 40, mid = dmg >= 25; addFloatingText(bot.x + rand(-8, 8), bot.y - bot.r - 22, String(dmg), big ? '#ff9100' : mid ? '#ffd54f' : '#ffe082', 14 + Math.min(16, dmg * 0.4)); }
-  if (dmgSrcPlayer && !bot.isDummy) { hitStop = Math.max(hitStop, bot.hp <= 0 ? 0.09 : 0.04); fxBurst(bot.x, bot.y, '#fff6c8', 7, 210, 3, 0.25); fxRing(bot.x, bot.y, '#fff', 22, 0.2, 3); fxShake(bot.hp <= 0 ? 6 : 1.8); }
+  if (dmgSrcPlayer && !bot.isDummy) { fxBurst(bot.x, bot.y, '#fff6c8', 7, 210, 3, 0.25); fxRing(bot.x, bot.y, '#fff', 22, 0.2, 3); fxShake(bot.hp <= 0 ? 6 : 1.8); }
   if (bot.hp <= 0 && bot.alive) {
     fxBurst(bot.x, bot.y, bot.color || '#fff', 18, 230, 4.5, 0.6); fxRing(bot.x, bot.y, '#fff', 46, 0.35, 4); fxSpark(bot.x, bot.y, '#ffe9a8', 16, 380); fxFlash(bot.x, bot.y, '#ffffff', 60, 0.28);
     if (dmgSrcPlayer && !bot.isDummy) {
-      slowT = 0.55; slowScale = 0.3; zoomPunch = 1;
+      zoomPunch = 1;
       const nw = performance.now(); killChain = (nw - lastKillT < 3500) ? killChain + 1 : 1; lastKillT = nw;
       const lab = ['¡KO!', '¡DOBLE KO!', '¡TRIPLE KO!', '¡MÚLTIPLE!'][Math.min(3, killChain - 1)];
       addFloatingText(bot.x, bot.y - 44, lab, killChain > 1 ? '#ff5252' : '#fff', 24 + killChain * 3);
@@ -6343,7 +6373,7 @@ function damagePlayer(dmg, quiet) { if (!quiet) vib(25);
     dmg = Math.round(dmg * (1 - (player.shieldReduction || 0.7)));
   }
   player.hp -= dmg;
-  player.hitFlash = 0.12; addFloatingText(player.x + rand(-8, 8), player.y - player.r - 26, String(dmg), '#ff8a80', 15 + Math.min(14, dmg * 0.4)); if (!quiet) { fxShake(3 + Math.min(7, dmg * 0.12)); hitStop = Math.max(hitStop, 0.05); }
+  player.hitFlash = 0.12; addFloatingText(player.x + rand(-8, 8), player.y - player.r - 26, String(dmg), '#ff8a80', 15 + Math.min(14, dmg * 0.4)); if (!quiet) { fxShake(3 + Math.min(7, dmg * 0.12)); }
   if (!quiet) { triggerFlash('#ff0000'); playSfx('damage'); }
   if (player.hp <= 0 && player.alive) {
     player.alive = false; fxBurst(player.x, player.y, '#8bc34a', 22, 250, 5, 0.7); fxRing(player.x, player.y, '#fff', 60, 0.4, 5); fxShake(10); slowT = 0.8; slowScale = 0.25; zoomPunch = 1.2;
@@ -7103,6 +7133,62 @@ function drawAmbient() {
   ctx.fillStyle = ambGrad; ctx.fillRect(0, 0, W, H);
 }
 
+// ---- fijar objetivo, concentracion y linea de punteria ----
+let lockTarget = null;
+const FOCUS = { on: false, energy: 100, slow: 0.4 };
+function lockCandidates() { return (gameMode === 'ball' ? playerFoes() : bots).filter(b => b.alive); }
+function lockScreenPos(b) { if (typeof OV !== 'undefined' && OV.on) { const q = OV.pt(b.x, b.y, b.r * 1.8); return { x: q.x, y: q.y }; } return { x: b.x - camera.x, y: b.y - camera.y }; }
+function lockToggleScreen(sx, sy) {
+  let best = null, bd = 62;
+  lockCandidates().forEach(b => { const q = lockScreenPos(b), d = Math.hypot(q.x - sx, q.y - sy); if (d < bd) { bd = d; best = b; } });
+  if (!best) return false;
+  lockTarget = (lockTarget === best) ? null : best;
+  if (lockTarget) addFloatingText(best.x, best.y - best.r - 36, '🎯', '#ff6b6b', 20);
+  return true;
+}
+function lockCycle() {
+  const c = lockCandidates().sort((a, b) => dist(player, a) - dist(player, b));
+  if (!c.length) { lockTarget = null; return; }
+  const i = c.indexOf(lockTarget);
+  lockTarget = (i === c.length - 1 && lockTarget) ? null : c[(i + 1) % c.length];
+}
+function focusToggle() {
+  if (!gameActive) return;
+  if (FOCUS.on) FOCUS.on = false; else if (FOCUS.energy >= 20) FOCUS.on = true;
+}
+(function () {
+  const lb = document.getElementById('touchLockBtn'), fb = document.getElementById('touchFocusBtn');
+  if (lb) lb.addEventListener('click', e => { e.preventDefault(); lockCycle(); });
+  if (fb) fb.addEventListener('click', e => { e.preventDefault(); focusToggle(); });
+})();
+function drawAimAids() {
+  if (!player.alive || !gameActive) return;
+  const now = performance.now() / 1000;
+  if (lockTarget && lockTarget.alive) {
+    ctx.save(); if (typeof OV !== 'undefined' && OV.on) OV.ga(lockTarget.x, lockTarget.y, 1);
+    ctx.translate(lockTarget.x, lockTarget.y); ctx.rotate(now * 1.4);
+    const r = lockTarget.r + 10 + Math.sin(now * 6) * 1.5; ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,60,60,0.28)'; ctx.lineWidth = 8; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * Math.PI / 2 + 0.2, i * Math.PI / 2 + 1.2); ctx.stroke(); }
+    ctx.strokeStyle = '#ff5252'; ctx.lineWidth = 3; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(0, 0, r, i * Math.PI / 2 + 0.2, i * Math.PI / 2 + 1.2); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (settings.aimLine === false && !FOCUS.on) return;
+  const manual = !!(attackTouch && Math.hypot(attackTouch.curX - attackTouch.baseX, attackTouch.curY - attackTouch.baseY) > FIRE_BTN_DEADZONE) || mouseDown;
+  const wd = player.weaponDef || {};
+  const range = wd.engine === 'melee' ? (wd.meleeRange || 70) : (player.projRange || 340) * (wd.rangeMult || 1);
+  const a = player.angle, ca = Math.cos(a), sa = Math.sin(a);
+  const x0 = player.x + ca * (player.r + 8), y0 = player.y + sa * (player.r + 8), x1 = player.x + ca * range, y1 = player.y + sa * range;
+  const hot = manual || FOCUS.on, col = lockTarget ? '255,110,110' : (FOCUS.on ? '140,225,255' : '255,255,255');
+  ctx.save(); if (typeof OV !== 'undefined' && OV.on) OV.ga(player.x, player.y, 1);
+  ctx.lineCap = 'round';
+  const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, 'rgba(' + col + ',' + (hot ? 0.9 : 0.6) + ')'); g.addColorStop(1, 'rgba(' + col + ',0.12)');
+  ctx.strokeStyle = 'rgba(0,0,0,0.22)'; ctx.lineWidth = hot ? 8 : 6; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  ctx.setLineDash(hot ? [] : [11, 9]); ctx.lineDashOffset = -now * 34; ctx.strokeStyle = g; ctx.lineWidth = hot ? 4.5 : 3.2;
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = 'rgba(' + col + ',0.65)'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x1, y1, 9 + Math.sin(now * 5) * 1.2, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = 'rgba(' + col + ',0.7)'; ctx.beginPath(); ctx.arc(x1, y1, 2.6, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
 function draw() {
   if (GL3D.on && typeof G3 !== 'undefined' && G3 && G3.world) { draw3D(); return; }
   ctx.save();
@@ -7127,6 +7213,7 @@ function draw() {
     drawHealthBar(player, 50);
   }
   [player, ...bots].forEach(e => { if (e.alive && e.hitFlash > 0) { ctx.save(); ctx.globalAlpha = clamp(e.hitFlash / 0.12, 0, 1) * 0.55; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2); ctx.fill(); ctx.restore(); } });
+  drawAimAids();
   projectiles.forEach(drawProjectileGlow);
   projectiles.forEach(drawProjectile);
   drawFx(false);
@@ -7586,7 +7673,7 @@ function showLoadingScreen(fusion) {
 }
 
 function endMatch(won) {
-  gameActive = false; hitStop = 0; slowT = 0; zoomPunch = 0;
+  gameActive = false; hitStop = 0; slowT = 0; zoomPunch = 0; FOCUS.on = false; FOCUS.energy = 100; lockTarget = null;
   stopMusic(); musicWant = 'menu'; setTimeout(() => { if (!gameActive) setMusic('menu'); }, 3200);
   playSfx(won ? 'victory' : 'defeat');
   const elapsed = ((performance.now() - matchStartTime) / 1000).toFixed(1);
@@ -7676,6 +7763,11 @@ function loop(now) {
   const real = Math.min(0.05, (now - last) / 1000); let dt = Math.min(0.033, real);
   last = now;
   if (hitStop > 0) { hitStop -= real; dt = 0; } else if (slowT > 0) { slowT -= real; dt *= slowScale; }
+  if (gameActive) {
+    if (FOCUS.on) { FOCUS.energy -= real * 16; if (FOCUS.energy <= 0) { FOCUS.energy = 0; FOCUS.on = false; } } else FOCUS.energy = Math.min(100, FOCUS.energy + real * 10);
+    if (FOCUS.on) dt *= FOCUS.slow;
+  }
+  { const fe = document.getElementById('touchFocusBtn'); if (fe) { fe.style.setProperty('--fe', FOCUS.energy.toFixed(0)); fe.classList.toggle('on', FOCUS.on); } const lb = document.getElementById('touchLockBtn'); if (lb) lb.classList.toggle('on', !!lockTarget); document.body.classList.toggle('focusOn', FOCUS.on && gameActive); }
   zoomPunch = Math.max(0, zoomPunch - real * 1.5);
   if (gameActive) { if (dt > 0) update(dt); draw(); }
   requestAnimationFrame(loop);
@@ -7711,7 +7803,7 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
       GL3D.canvas = cv; GL3D.ready = true; GL3D.on = true; GL3D.want = true; GL3D.lowDev = lowDev;
       GL3D.ballMesh = makeBallMesh();
       return true;
-    } catch (e) { console.warn('3D no disponible, uso el modo 2D:', e); GL3D.failed = true; GL3D.on = false; GL3D.want = false; return false; }
+    } catch (e) { console.warn('3D no disponible, uso el modo 2D:', e); GL3D.err = String((e && e.message) || e).slice(0, 220); GL3D.failed = true; GL3D.on = false; GL3D.want = false; return false; }
   };
   function makeBallMesh() {
     const gI = H3.G.icoG(2, null, true), t = (1 + Math.sqrt(5)) / 2, dirs = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]].map(p => { const l = Math.hypot(...p); return [p[0] / l, p[1] / l, p[2] / l]; });
@@ -7728,7 +7820,7 @@ let G3 = null;   // { world, dist, cx, cz, t0 }
       const follow = true, dist = 500;
       GL3D.yaw = 0; GL3D.cx = player.x; GL3D.cz = player.y; GL3D.manual = 0;
       G3 = { world, dist, follow, t0: performance.now() };
-    } catch (e) { console.warn('Error montando el mundo 3D:', e); GL3D.on = false; GL3D.failed = true; }
+    } catch (e) { console.warn('Error montando el mundo 3D:', e); GL3D.err = 'mundo: ' + String((e && e.message) || e).slice(0, 200); GL3D.on = false; GL3D.failed = true; }
   };
   GL3D.leave = function () { /* se conserva el contexto para la siguiente partida */ };
 
@@ -8022,6 +8114,7 @@ function draw3D() {
   [player, ...bots].forEach(e => { if (e.alive && e.isBoss) { ctx.save(); OV.ga(e.x, e.y, 0.5); ctx.strokeStyle = 'rgba(255,60,40,0.8)'; ctx.lineWidth = 3; ctx.setLineDash([8, 6]); ctx.lineDashOffset = -now / 40; ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 8, 0, 7); ctx.stroke(); ctx.restore(); } });
   bots.forEach(b => { if (b.alive) { ctx.save(); OV.ga(b.x, b.y, 0.8); drawBuffAuras(b, b.buffs); ctx.restore(); } });
   if (player.alive) { ctx.save(); OV.ga(player.x, player.y, 0.8); drawSuperEffect(player); drawBuffAuras(player); ctx.restore(); }
+  ctx.save(); try { drawAimAids(); } catch (e) { } ctx.restore(); OV.reset();
   projectiles.forEach(p => { ctx.save(); OV.ga(p.x, p.y, 17); drawProjectileGlow(p); ctx.restore(); });
   ctx.save(); drawFx(false); ctx.restore(); OV.reset();
   bots.forEach(b => { if (b.alive) { drawHealthBar(b); drawBotCue(b); } });
@@ -8169,6 +8262,21 @@ function drawModeExtras3D() {
     } catch (e) { console.warn('retrato 3D', e); return fb(); }
   };
 })();
+
+// ---------- diagnostico visible en Ajustes ----------
+setInterval(function () {
+  const el = document.getElementById('gfxDiag'); if (!el) return;
+  let t, c = '#9fe39f';
+  if (/[?&]no3d/.test(location.search) || (typeof settings !== 'undefined' && settings.gfx === '2d')) { t = '2D elegido a mano'; c = '#ccc'; }
+  else if (GL3D.failed) { t = '❌ El 3D no pudo arrancar en este equipo: ' + (GL3D.err || 'WebGL no disponible') + ' (se usa 2D)'; c = '#ff9a9a'; }
+  else if (!GL3D.ready) { t = '⏳ 3D todavía sin iniciar (entra al menú o a una partida)'; c = '#ddd'; }
+  else {
+    let gpu = ''; try { const g = GL3D.canvas.getContext('webgl'); const x = g && g.getExtension('WEBGL_debug_renderer_info'); if (x) gpu = ' · ' + String(g.getParameter(x.UNMASKED_RENDERER_WEBGL)).slice(0, 60); } catch (e) { }
+    t = '✅ 3D activo' + gpu + (window.__ppErr ? ' · efectos desactivados: ' + window.__ppErr : ' · efectos activos');
+    if (window.__ppErr) c = '#ffd27a';
+  }
+  if (el.textContent !== t) { el.textContent = t; el.style.color = c; }
+}, 800);
 
 </script>
 </body>
